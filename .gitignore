@@ -11,3 +11,5 @@ fortis-out.log
 fortis-err.log
 .opencode/
 .openchamber/
+
+docs/AI_LOG.md
