@@ -9,15 +9,16 @@ echo "  ----------------------------------------"
 
 # 1. Python check
 PY=""
-for c in python3 python; do
+for c in python3.13 python3.12 python3.11 python3 python; do
     if command -v "$c" >/dev/null 2>&1; then
-        v="$("$c" --version 2>&1 | grep -oE 'Python 3\.[0-9]+' || true)"
-        if [ -n "$v" ]; then PY="$c"; break; fi
+        if "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+            PY="$c"; break
+        fi
     fi
 done
 if [ -z "$PY" ]; then
-    echo "  [X] Python 3 not found. Install python3 (https://www.python.org/downloads/)"
-    echo "      or via brew: brew install python"
+    echo "  [X] Python 3.11+ not found. Install it (https://www.python.org/downloads/)"
+    echo "      or via brew: brew install python@3.12"
     exit 1
 fi
 echo "  [ok] $("$PY" --version)"
@@ -35,7 +36,7 @@ VPY=".venv/bin/python"
 if ! "$VPY" -c "import fastapi, chromadb, fitz, docx, pptx, openpyxl, reportlab, huggingface_hub, uvicorn, multipart, rank_bm25, matplotlib, webview, pytest" >/dev/null 2>&1; then
     echo "  [..] Installing dependencies (first run only, ~5 min)..."
     "$VPY" -m pip install --disable-pip-version-check -r requirements-dev.txt || {
-        echo "  [X] Dependency install failed - check internet connection"
+        echo "  [X] Dependency install failed - see the pip error above (Python version or network)"
         exit 1
     }
     echo "  [ok] Dependencies installed"

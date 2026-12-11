@@ -26,6 +26,8 @@ import tempfile
 _tmp = tempfile.mkdtemp(prefix="fortis-test-")
 
 os.environ["EMBEDDING_BACKEND"] = "hash-stub"
+os.environ["FORTIS_DATA_DIR"] = _tmp
+os.environ["FORTIS_MODELS_DIR"] = os.path.join(_tmp, "models")
 os.environ["DB_PATH"] = os.path.join(_tmp, "engagements.sqlite3")
 os.environ["CHROMA_PERSIST_DIR"] = os.path.join(_tmp, "chroma")
 os.environ["UPLOAD_DIR"] = os.path.join(_tmp, "uploads")
@@ -37,3 +39,13 @@ os.environ["RAG_LEVEL"] = "standard"
 os.environ["RERANK_BACKEND"] = "none"
 
 import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _real_backend_by_default(monkeypatch):
+    """Report paths are gated when no model is loaded. Tests mock the LLM, so
+    treat the backend as real unless a test opts into stub mode itself."""
+    from core import report_intent
+    from server import orchestration
+    monkeypatch.setattr(report_intent, "is_stub_backend", lambda: False)
+    monkeypatch.setattr(orchestration, "is_stub_backend", lambda: False)
