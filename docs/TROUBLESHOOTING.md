@@ -15,6 +15,7 @@
 |---|---|---|---|
 | Setup + self-test | `bash setup.sh` | 239 passed | |
 | Desktop | `bash setup.sh` | Window opens, chat answers (Qwen3.5 2B) | ![desktop](screenshots/02%20fortis%20window.png) ![chat](screenshots/04%20desktop%20chat%20working.png) |
+| Upload + report | Attach `firewall-config.txt`, "generate a PDF report" | PDF with 5 findings, risk High | |
 | Headless | `.venv/bin/python -m server.app --port 8757` | UI at http://127.0.0.1:8757, chat answers | ![headless](screenshots/05%20browser%20chat%20working.png) |
 
 ## Known issues (not yet fixed)
@@ -22,6 +23,9 @@
 - Header shows "No engagement selected" while the sidebar shows an active engagement.
 - 2B model answers contain factual errors (e.g. OWASP Top 10 "three categories", mobile-only "Insecure Data Storage"). To be measured in Stage 2.
 - Model status reports `backend_wheel: "cuda"` on an Apple Silicon Mac.
+- `.env.example` still lists unused `OLLAMA_*` variables.
+- `core/reports/pdf_report.py` passes model text to reportlab unescaped: text inside `<...>` is silently dropped and a stray `<` crashes PDF generation (`paraparser: syntax error`).
+- First generated report: every Evidence section is empty, all findings rated High, all mapped to CIS_BENCHMARKS with CIS Controls IDs, Telnet remediation is wrong, and the obvious issues (`admin123`, `snmp_community: public`, `syslog_server: 0.0.0.0`) are not quoted.
 
 ## Issues
 
@@ -73,5 +77,5 @@
   - `desktop/tests/test_report_schema.py`: 14 tests, including the three failing inputs and a check that the schema matches `FRAMEWORK_NAMES`.
 
   Result: `253 passed`.
-- **Commit:**
+- **Commit:** 4753980
 - **Screenshot:**
