@@ -32,7 +32,7 @@
 - **Error:** `ERROR: No matching distribution found for matplotlib>=3.11.2`, followed by `[X] Dependency install failed - check internet connection`
 - **Cause:** `setup.sh` accepted any Python 3 and used macOS system Python 3.9.6. matplotlib 3.11 requires Python 3.11+, so pip only saw versions up to 3.9.4. The "check internet connection" message was misleading.
 - **Fix:** Installed Python 3.12 via Homebrew. Changed `setup.sh` to prefer `python3.13`/`3.12`/`3.11`, reject anything below 3.11, and point to the pip error instead of the network.
-- **Commit:**
+- **Commit:** c6b488a
 - **Screenshot:** ![setup error](screenshots/01%20matplotlib.png)
 
 ### 2. Report tests fail on a fresh machine; test suite corrupts the real model selection
@@ -54,5 +54,24 @@
   - deleted the stale `active_model.json`
 
   Result: `239 passed` with no model installed (3 runs), and the real models folder stays untouched.
-- **Commit:**
+- **Commit:** c6b488a
 - **Screenshot:** ![load failed](screenshots/03%20model%20load%20failure.png)
+
+### 3. Report generation fails: `3 validation errors for SecurityReport`
+
+- **Date:** 2026-12-11
+- **Step:** Upload `training/sample-lab-docs/firewall-config.txt`, then "Review this firewall config and generate a PDF report"
+- **Error:** `findings.0.framework Input should be 'NIST_CSF', 'OWASP_TOP10' or 'CIS_CONTROLS' [type=literal_error, input_value='CIS_BENCHMARKS CIS-8 (CIS Controls v8.1)']` (same for `OWASP_TOP10 A06:2025 (...)` and `NIST_800-53 AC-3 (...)`)
+- **Cause:** Two mismatches between the prompt context and the report schema:
+  1. Fortis seeds 12 frameworks (`core/frameworks/__init__.py`) and shows all of them to the model as reference controls, but `core/reports/schema.py` only accepted 3. Any finding mapped to e.g. `NIST_800-53` was rejected.
+  2. The reference context tags controls as `[FRAMEWORK CONTROL (version)]`. The model copied the whole tag into `framework` instead of splitting it into `framework` + `control_id`.
+
+  One bad field failed validation of the entire report, so no report was produced.
+- **Fix:**
+  - `core/reports/schema.py`: `FrameworkName` lists all 12 seeded frameworks. A `Finding` validator normalizes model output (`"NIST_800-53 AC-3 (NIST SP 800-53 Rev.5)"` → `NIST_800-53` / `AC-3`); unknown frameworks become `null` instead of rejecting the report.
+  - `core/analysis.py`: both report prompts list all 12 names and tell the model to put the control ID in `control_id`.
+  - `desktop/tests/test_report_schema.py`: 14 tests, including the three failing inputs and a check that the schema matches `FRAMEWORK_NAMES`.
+
+  Result: `253 passed`.
+- **Commit:**
+- **Screenshot:**

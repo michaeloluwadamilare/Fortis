@@ -62,7 +62,7 @@ Respond with a single JSON object matching exactly this shape:
       "description": string,
       "evidence": string,
       "source_file": string or null,
-      "framework": "NIST_CSF" | "OWASP_TOP10" | "CIS_CONTROLS" | null,
+      "framework": "NIST_CSF" | "OWASP_TOP10" | "CIS_CONTROLS" | "MITRE_ATTACK" | "CIS_BENCHMARKS" | "ISO_27001" | "PCI_DSS" | "SOC_2" | "GDPR" | "HIPAA" | "NIST_800-53" | "CWE_TOP25" | null,
       "control_id": string or null,
       "remediation": string
     }
@@ -78,6 +78,7 @@ not supported by the evidence.
 - If the material is entirely benign, it is valid to return zero findings and note that \
 in the executive summary.
 - Map to a framework control only when there's a clear match; otherwise use null.
+- framework is the bare framework name only (e.g. "NIST_800-53"); put the control ID (e.g. "AC-3") in control_id.
 - evidence must quote or closely paraphrase the specific excerpt that triggered the finding.
 - diagram: include ONLY if the reviewed documents clearly describe a system architecture or \
 data flow. Must be a simple mermaid flowchart TD or flowchart LR block source (no fences \
@@ -132,7 +133,7 @@ Respond with a single JSON object matching exactly this shape:
       "description": string,
       "evidence": string,
       "source_file": string or null,
-      "framework": "NIST_CSF" | "OWASP_TOP10" | "CIS_CONTROLS" | null,
+      "framework": "NIST_CSF" | "OWASP_TOP10" | "CIS_CONTROLS" | "MITRE_ATTACK" | "CIS_BENCHMARKS" | "ISO_27001" | "PCI_DSS" | "SOC_2" | "GDPR" | "HIPAA" | "NIST_800-53" | "CWE_TOP25" | null,
       "control_id": string or null,
       "remediation": string
     }
@@ -148,6 +149,7 @@ Rules:
 one finding rather than repeating it.
 - Add remediation advice for every finding -- the map step did not include this.
 - Map to a framework control only when there's a clear match; otherwise use null.
+- framework is the bare framework name only (e.g. "NIST_800-53"); put the control ID (e.g. "AC-3") in control_id.
 - diagram: include ONLY if the reviewed documents clearly describe a system architecture or \
 data flow. Must be a simple mermaid flowchart TD or flowchart LR block source (no fences \
 inside the JSON string, no @{...} shape syntax, quoted labels, under ~15 nodes). Otherwise null.

@@ -1,0 +1,71 @@
+from typing import get_args
+
+import pytest
+
+from core.frameworks import FRAMEWORK_NAMES
+from core.reports.schema import Finding, FrameworkName, SecurityReport, normalize_framework
+
+
+def _finding(**overrides):
+    base = {
+        "title": "Open management port",
+        "severity": "High",
+        "description": "SSH exposed to the internet.",
+        "evidence": "allow tcp any any 22",
+        "remediation": "Restrict SSH to a bastion host.",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_schema_accepts_every_seeded_framework():
+    assert set(get_args(FrameworkName)) == set(FRAMEWORK_NAMES)
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("CIS_BENCHMARKS CIS-8 (CIS Controls v8.1)", ("CIS_BENCHMARKS", "CIS-8")),
+        ("OWASP_TOP10 A06:2025 (OWASP Top 10:2025)", ("OWASP_TOP10", "A06:2025")),
+        ("NIST_800-53 AC-3 (NIST SP 800-53 Rev.5)", ("NIST_800-53", "AC-3")),
+        ("[NIST_CSF PR.AC-1]", ("NIST_CSF", "PR.AC-1")),
+        ("OWASP Top 10", ("OWASP_TOP10", None)),
+        ("nist_csf", ("NIST_CSF", None)),
+        ("SOC 2 CC6.1", ("SOC_2", "CC6.1")),
+        ("Made Up Framework X-1", (None, None)),
+        ("null", (None, None)),
+        ("", (None, None)),
+    ],
+)
+def test_normalize_framework(raw, expected):
+    assert normalize_framework(raw) == expected
+
+
+def test_finding_splits_control_id_from_framework():
+    f = Finding.model_validate(_finding(framework="NIST_800-53 AC-3 (NIST SP 800-53 Rev.5)"))
+    assert f.framework == "NIST_800-53"
+    assert f.control_id == "AC-3"
+
+
+def test_finding_keeps_explicit_control_id():
+    f = Finding.model_validate(_finding(framework="OWASP_TOP10 A06:2025", control_id="A01:2025"))
+    assert f.framework == "OWASP_TOP10"
+    assert f.control_id == "A01:2025"
+
+
+def test_unknown_framework_does_not_reject_report():
+    report = SecurityReport.model_validate({
+        "title": "Firewall review",
+        "client_context": "c",
+        "scope": "s",
+        "executive_summary": "e",
+        "findings": [
+            _finding(framework="CIS_BENCHMARKS CIS-8 (CIS Controls v8.1)"),
+            _finding(framework="Made Up Framework", control_id="X-1"),
+        ],
+        "overall_risk_rating": "High",
+        "recommendations_summary": ["r"],
+    })
+    assert report.findings[0].framework == "CIS_BENCHMARKS"
+    assert report.findings[1].framework is None
+    assert report.findings[1].control_id is None
