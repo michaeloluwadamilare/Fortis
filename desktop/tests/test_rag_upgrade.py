@@ -105,7 +105,7 @@ def test_basic_level_uses_dense_path_only(monkeypatch):
     assert "=== No uploaded documents matched this query ===" in block
 
 
-def test_standard_level_calls_hybrid_and_rerank(monkeypatch):
+def test_standard_level_uses_hybrid_without_rerank(monkeypatch):
     user_hits = [_canned_user_hit("hybrid user excerpt text")]
     framework_hits = [_canned_framework_hit("hybrid framework control text")]
 
@@ -119,11 +119,12 @@ def test_standard_level_calls_hybrid_and_rerank(monkeypatch):
         captured["framework"] = (query, top_k, candidate_multiplier)
         return list(framework_hits)
 
+    def _boom(*args, **kwargs):
+        raise AssertionError("standard tier must not rerank (README: no model)")
+
     monkeypatch.setattr(vectorstore, "query_user_documents_hybrid", fake_user_hybrid)
     monkeypatch.setattr(vectorstore, "query_frameworks_hybrid", fake_framework_hybrid)
-    monkeypatch.setattr(
-        "core.rerank.rerank", lambda q, hits, top_k: hits[:top_k]
-    )
+    monkeypatch.setattr("core.rerank.rerank", _boom)
 
     monkeypatch.setattr(config.settings, "rag_level", "standard")
     block = rag.build_context_block("level-eng", "hybrid query text")
@@ -132,6 +133,45 @@ def test_standard_level_calls_hybrid_and_rerank(monkeypatch):
     assert captured["user"][1] == "hybrid query text"
     assert "hybrid user excerpt text" in block
     assert "hybrid framework control text" in block
+
+
+def test_full_level_reranks_the_whole_candidate_pool(monkeypatch):
+    top_k_doc, top_k_fw, mult = 2, 2, 4
+    monkeypatch.setattr(config.settings, "rag_level", "full")
+    monkeypatch.setattr(config.settings, "top_k_user_doc", top_k_doc)
+    monkeypatch.setattr(config.settings, "top_k_framework", top_k_fw)
+    monkeypatch.setattr(config.settings, "rerank_candidate_multiplier", mult)
+
+    pool_user = [_canned_user_hit(f"user chunk {i}") for i in range(top_k_doc * mult)]
+    pool_fw = [_canned_framework_hit(f"control {i}") for i in range(top_k_fw * mult)]
+
+    def fake_user_hybrid(engagement_id, query, top_k, candidate_multiplier=4):
+        return pool_user[:top_k]
+
+    def fake_framework_hybrid(query, top_k, candidate_multiplier=4, framework=None):
+        return pool_fw[:top_k]
+
+    monkeypatch.setattr(vectorstore, "query_user_documents_hybrid", fake_user_hybrid)
+    monkeypatch.setattr(vectorstore, "query_frameworks_hybrid", fake_framework_hybrid)
+
+    from core import rerank as rerank_mod
+
+    seen = []
+
+    class FakeCrossEncoder:
+        def predict(self, pairs):
+            seen.append(len(pairs))
+            return [float(i) for i in range(len(pairs))]  # last candidate scores highest
+
+    monkeypatch.setattr(rerank_mod, "is_available", lambda: True)
+    monkeypatch.setattr(rerank_mod, "_get_cross_encoder", lambda: FakeCrossEncoder())
+    monkeypatch.setattr(rerank_mod, "_RERANK_FAILURES", 0)
+
+    block = rag.build_context_block("level-eng", "q")
+
+    assert seen == [top_k_doc * mult, top_k_fw * mult]
+    assert f"user chunk {top_k_doc * mult - 1}" in block
+    assert "user chunk 0" not in block
 
 
 # ---- condensation ------------------------------------------------------------
