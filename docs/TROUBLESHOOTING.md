@@ -15,7 +15,7 @@
 |---|---|---|---|
 | Setup + self-test | `bash setup.sh` | 266 passed | |
 | Desktop | `bash setup.sh` | Window opens, chat answers (Qwen3.5 2B) | ![desktop](screenshots/02%20fortis%20window.png) ![chat](screenshots/04%20desktop%20chat%20working.png) |
-| Upload + report | Attach `firewall-config.txt`, "generate a PDF report" | PDF with 5 findings, risk High | ![report](screenshots/07%20report%20generated.png) [PDF](screenshots/notionwave-corp-firewall-review_20261211013802_65a06a.pdf) |
+| Upload + report | Attach `firewall-config.txt`, "generate a PDF report" | Run 01 (11 Dec): 5 findings, risk High. Run 02 (12 Dec): 3 findings, risk High | ![report](screenshots/07%20report%20generated.png) [run 01](evidence/baseline-run-01-firewall.pdf) · [run 02](evidence/baseline-run-02-firewall.pdf) |
 | Headless | `.venv/bin/python -m server.app --port 8757` | UI at http://127.0.0.1:8757, chat answers | ![headless](screenshots/05%20browser%20chat%20working.png) |
 
 ## Known issues (not yet fixed)
