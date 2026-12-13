@@ -10,12 +10,15 @@ Detects, best-effort and without hard dependencies:
   the setup script at install time and recorded to a marker file)
 """
 import ctypes
+import logging
 import os
 import platform
 import shutil
 import subprocess
 from dataclasses import dataclass
 from typing import Dict
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -100,13 +103,24 @@ def _ram_gb() -> float:
             stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat))
             return stat.ullTotalPhys / (1024 ** 3)
-        else:
-            with open("/proc/meminfo") as f:
-                for line in f:
-                    if line.startswith("MemTotal:"):
-                        return int(line.split()[1]) / (1024 ** 2)
     except Exception:
         pass
+    # macOS and Linux. (/proc/meminfo alone is Linux-only, which made every
+    # Mac fall through to the 8 GB default below.)
+    try:
+        total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+        if total > 0:
+            return total / (1024 ** 3)
+    except (ValueError, OSError, AttributeError):
+        pass
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) / (1024 ** 2)
+    except Exception:
+        pass
+    logger.warning("Could not detect system RAM; assuming 8 GB")
     return 8.0  # conservative default
 
 
