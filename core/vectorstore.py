@@ -27,6 +27,13 @@ def add_user_document_chunks(
 ) -> int:
     if not chunks:
         return 0
+    # Re-uploading a file replaces its chunks; appending would duplicate the
+    # document in every report prompt and eventually overflow n_ctx.
+    existing = _user_docs.get(where={"$and": [
+        {"engagement_id": engagement_id}, {"filename": filename}
+    ]})["ids"]
+    if existing:
+        _user_docs.delete(ids=existing)
     ids = [f"{engagement_id}::{filename}::{i}::{uuid.uuid4().hex[:8]}" for i in range(len(chunks))]
     metadatas = [
         {"engagement_id": engagement_id, "filename": filename, "chunk_index": i}

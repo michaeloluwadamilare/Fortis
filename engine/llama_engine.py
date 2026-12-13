@@ -328,7 +328,16 @@ async def chat(
 
     def run() -> str:
         out = _complete(llm, messages, temperature, limit)
-        content = out["choices"][0]["message"].get("content", "") or ""
+        choice = out["choices"][0]
+        if choice.get("finish_reason") == "length":
+            usage = out.get("usage") or {}
+            logger.warning(
+                "Reply truncated: hit the token limit (prompt %s + reply %s tokens, "
+                "max_tokens=%d, n_ctx=%d)",
+                usage.get("prompt_tokens", "?"), usage.get("completion_tokens", "?"),
+                limit, settings.n_ctx,
+            )
+        content = choice["message"].get("content", "") or ""
         content = _clean(content)
         if json_mode:
             content = _extract_json_text(content)

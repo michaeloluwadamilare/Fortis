@@ -74,3 +74,19 @@ def test_reasoning_fences_are_stripped(fake_model):
     llama_engine._STATE["model"] = _ReasoningLLM()
     out = asyncio.run(llama_engine.chat([{"role": "user", "content": "hi"}]))
     assert out == "The answer is 42."
+
+
+def test_truncated_reply_logs_a_warning(monkeypatch, caplog):
+    class _TruncLLM:
+        def create_chat_completion(self, **kwargs):
+            return {
+                "choices": [{"message": {"content": '{"title": "t", "findings": [{'}, "finish_reason": "length"}],
+                "usage": {"prompt_tokens": 7600, "completion_tokens": 592},
+            }
+
+    monkeypatch.setattr(llama_engine, "ensure_loaded", lambda: None)
+    monkeypatch.setattr(llama_engine, "_STATE", {"model": _TruncLLM(), "path": "fake.gguf"})
+    with caplog.at_level("WARNING", logger="engine.llama_engine"):
+        asyncio.run(llama_engine.chat([{"role": "user", "content": "hi"}], json_mode=True))
+    assert "Reply truncated" in caplog.text
+    assert "7600" in caplog.text
