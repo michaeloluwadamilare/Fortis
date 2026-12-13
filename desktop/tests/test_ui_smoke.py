@@ -94,3 +94,12 @@ def test_no_unsafe_model_output_insertion(index_html):
         assert "renderMd(" in after or "esc(" in after, \
             "assistant bubble innerHTML must come from renderMd/esc (sanitized markdown)"
     assert "esc(raw)" in script, "mermaid fallback must escape the raw source"
+
+
+def test_load_engagements_sets_header_for_restored_active_engagement(index_html):
+    # On startup the active engagement is restored from the server; the
+    # header must be refreshed too, not left at "No engagement selected".
+    script = _script_body(index_html)
+    m = re.search(r"async function loadEngagements\(\) \{(.*?)\n\}", script, re.DOTALL)
+    assert m, "loadEngagements() not found"
+    assert "refreshFiles()" in m.group(1)
