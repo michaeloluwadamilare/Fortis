@@ -17,13 +17,22 @@ def _key(text: str) -> str:
 _FRAMEWORKS_BY_KEY = {_key(name): name for name in get_args(FrameworkName)}
 
 
+def _strip_notes(text: str) -> str:
+    """Drop bracketed notes such as "(CIS Controls v8.1 (paraphrased))"."""
+    while True:
+        stripped = re.sub(r"\([^()]*\)", "", text)
+        if stripped == text:
+            return " ".join(text.split()).strip(" []")
+        text = stripped
+
+
 def normalize_framework(raw: Any) -> tuple:
     """Split model output like "NIST_800-53 AC-3 (NIST SP 800-53 Rev.5)" into
     ("NIST_800-53", "AC-3"). Unknown frameworks become (None, None) so one bad
     mapping doesn't reject the whole report."""
     if not isinstance(raw, str):
         return None, None
-    text = re.sub(r"\(.*?\)", "", raw).strip(" []")
+    text = _strip_notes(raw)
     if not text or text.lower() == "null":
         return None, None
     tokens = text.split()
@@ -48,14 +57,15 @@ class Finding(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _normalize_framework(cls, data: Any) -> Any:
-        if isinstance(data, dict) and data.get("framework") is not None:
-            data = dict(data)
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        if isinstance(data.get("control_id"), str):
+            data["control_id"] = _strip_notes(data["control_id"]) or None
+        if data.get("framework") is not None:
             name, control = normalize_framework(data["framework"])
             data["framework"] = name
-            if name is None:
-                data["control_id"] = None
-            elif control and not data.get("control_id"):
-                data["control_id"] = control
+            data["control_id"] = (data.get("control_id") or control) if name else None
         return data
 
 

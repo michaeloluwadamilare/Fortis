@@ -69,3 +69,23 @@ def test_unknown_framework_does_not_reject_report():
     assert report.findings[0].framework == "CIS_BENCHMARKS"
     assert report.findings[1].framework is None
     assert report.findings[1].control_id is None
+
+
+def test_control_id_notes_are_stripped_including_nested():
+    f = Finding.model_validate(_finding(
+        framework="CIS_BENCHMARKS 3.4 (CIS Controls v8.1)",
+        control_id="CIS-12 (CIS Controls v8.1 (paraphrased))",
+    ))
+    assert f.framework == "CIS_BENCHMARKS"
+    assert f.control_id == "CIS-12"
+
+
+@pytest.mark.parametrize("framework", [None, "OWASP_TOP10"])
+def test_control_id_notes_stripped_with_or_without_framework(framework):
+    f = Finding.model_validate(_finding(framework=framework, control_id="A01:2025 (OWASP Top 10:2025)"))
+    assert f.control_id == "A01:2025"
+
+
+def test_control_id_that_is_only_a_note_becomes_none():
+    f = Finding.model_validate(_finding(framework="NIST_800-53 AC-3", control_id="(paraphrased)"))
+    assert f.control_id == "AC-3"
