@@ -23,7 +23,10 @@ router) don't need to know or care which path ran.
 """
 import json
 import logging
-from typing import List, Dict, Tuple
+import os
+from contextvars import ContextVar
+from datetime import datetime
+from typing import List, Dict, Optional, Tuple
 
 from . import vectorstore, store, progress
 from .config import settings
@@ -205,6 +208,36 @@ def _engagement_header(engagement_id: str) -> str:
     )
 
 
+# Raw model replies for the report being generated; written to
+# <report_dir>/raw/ so a bad report can be traced to the model or the renderer.
+_raw_calls: ContextVar[Optional[List[Dict]]] = ContextVar("_raw_calls", default=None)
+
+
+def _prompt_name(system_prompt: str) -> str:
+    for name in ("FLAT_SYSTEM_PROMPT", "MAP_SYSTEM_PROMPT", "REDUCE_SYSTEM_PROMPT"):
+        if globals().get(name) == system_prompt:
+            return name.replace("_SYSTEM_PROMPT", "").lower()
+    return "other"
+
+
+def _save_raw_output(engagement_id: str, calls: List[Dict], outcome: str) -> Optional[str]:
+    try:
+        raw_dir = os.path.join(settings.report_dir, "raw")
+        os.makedirs(raw_dir, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        path = os.path.join(raw_dir, f"{engagement_id}_{stamp}.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(
+                {"engagement_id": engagement_id, "created": stamp, "outcome": outcome, "calls": calls},
+                f, indent=2, ensure_ascii=False,
+            )
+        logger.info("Raw model output saved to %s", path)
+        return path
+    except OSError as e:
+        logger.warning("Could not save raw model output: %s", e)
+        return None
+
+
 async def _call_json(system_prompt: str, user_content: str) -> Dict:
     try:
         return await _call_json_once(system_prompt, user_content)
@@ -223,13 +256,23 @@ async def _call_json_once(system_prompt: str, user_content: str) -> Dict:
         temperature=0.1,
         json_mode=True,
     )
-    return _parse_json_response(raw)
+    record = {"stage": _prompt_name(system_prompt), "input_chars": len(user_content), "raw": raw}
+    calls = _raw_calls.get()
+    if calls is not None:
+        calls.append(record)
+    try:
+        return _parse_json_response(raw)
+    except (json.JSONDecodeError, ValueError) as e:
+        record["parse_error"] = str(e)
+        raise
 
 
 def _parse_json_response(text: str) -> Dict:
     import re
-    pattern = r"```(?:json)?\s*(.*?)\s*```"
-    match = re.search(pattern, text, re.DOTALL | re.IGNORECASE)
+    text = text.strip()
+    # Only unwrap a fence around the whole reply: string values (e.g. a
+    # mermaid diagram) may contain their own ``` fences.
+    match = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL | re.IGNORECASE)
     if match:
         text = match.group(1)
     try:
@@ -336,11 +379,19 @@ async def _generate_map_reduce(engagement_id: str, focus_instructions: str) -> S
 # ---- Entry point ----------------------------------------------------------
 
 async def generate_security_report(engagement_id: str, focus_instructions: str = "") -> SecurityReport:
+    calls: List[Dict] = []
+    token = _raw_calls.set(calls)
+    outcome = "ok"
     try:
         report = await _generate_security_report_inner(engagement_id, focus_instructions)
-    except Exception:
+    except Exception as e:
+        outcome = f"error: {e}"
         progress.fail()
         raise
+    finally:
+        _raw_calls.reset(token)
+        if calls:
+            _save_raw_output(engagement_id, calls, outcome)
     progress.finish()
     return report
 

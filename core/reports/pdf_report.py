@@ -1,6 +1,7 @@
 import os
 import tempfile
 from datetime import datetime
+from xml.sax.saxutils import escape
 
 from reportlab.lib.pagesizes import LETTER
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -31,7 +32,14 @@ def _styles():
                            textColor=colors.HexColor("#5D6D7E"), fontSize=13))
     ss.add(ParagraphStyle(name="Label", parent=ss["Normal"], fontName="Helvetica-Bold"))
     ss.add(ParagraphStyle(name="Mono", parent=ss["Code"], fontName="Courier", fontSize=9))
+    ss.add(ParagraphStyle(name="TableCell", parent=ss["Normal"], fontName="Helvetica", fontSize=9, leading=11))
     return ss
+
+
+def _text(value) -> str:
+    """Model output is plain text; reportlab's Paragraph parses markup, so
+    escape it (otherwise `<...>` is dropped and a stray `<` crashes the build)."""
+    return escape(str(value or "")).replace("\n", "<br/>")
 
 
 def _severity_color(sev: str) -> str:
@@ -46,25 +54,25 @@ def render_pdf(report: SecurityReport, output_path: str) -> str:
     story = []
 
     story.append(Spacer(1, 1.5 * inch))
-    story.append(Paragraph(report.title, ss["CenterTitle"]))
+    story.append(Paragraph(_text(report.title), ss["CenterTitle"]))
     story.append(Paragraph("Cybersecurity Assessment Report", ss["CenterSub"]))
     story.append(Spacer(1, 0.2 * inch))
     story.append(Paragraph(datetime.now().strftime("%d %B %Y"), ss["CenterSub"]))
     story.append(PageBreak())
 
     story.append(Paragraph("1. Client Context", ss["Heading1"]))
-    story.append(Paragraph(report.client_context, ss["BodyText"]))
+    story.append(Paragraph(_text(report.client_context), ss["BodyText"]))
     story.append(Spacer(1, 0.15 * inch))
 
     story.append(Paragraph("2. Scope", ss["Heading1"]))
-    story.append(Paragraph(report.scope, ss["BodyText"]))
+    story.append(Paragraph(_text(report.scope), ss["BodyText"]))
     story.append(Spacer(1, 0.15 * inch))
 
     story.append(Paragraph("3. Executive Summary", ss["Heading1"]))
-    story.append(Paragraph(report.executive_summary, ss["BodyText"]))
+    story.append(Paragraph(_text(report.executive_summary), ss["BodyText"]))
     risk_color = SEVERITY_COLORS.get(report.overall_risk_rating, colors.black)
     story.append(Paragraph(
-        f'<b>Overall Risk Rating: <font color="{risk_color.hexval()}">{report.overall_risk_rating}</font></b>',
+        f'<b>Overall Risk Rating: <font color="{risk_color.hexval()}">{_text(report.overall_risk_rating)}</font></b>',
         ss["BodyText"],
     ))
     story.append(Spacer(1, 0.2 * inch))
@@ -94,6 +102,7 @@ def render_pdf(report: SecurityReport, output_path: str) -> str:
             key=lambda f: SEVERITY_ORDER.index(f.severity) if f.severity in SEVERITY_ORDER else 99,
         )
 
+        cell = ss["TableCell"]
         table_data = [["#", "Title", "Severity", "Framework / Control", "Source"]]
         if not sorted_findings:
             table_data.append(["", "No findings", "", "", ""])
@@ -102,13 +111,13 @@ def render_pdf(report: SecurityReport, output_path: str) -> str:
                 fw_text = f"{finding.framework} — {finding.control_id}" if finding.framework and finding.control_id else "—"
                 table_data.append([
                     str(i),
-                    finding.title[:50] if len(finding.title) > 50 else finding.title,
+                    Paragraph(_text(finding.title), cell),
                     finding.severity,
-                    fw_text,
-                    finding.source_file or "—",
+                    Paragraph(_text(fw_text), cell),
+                    Paragraph(_text(finding.source_file or "—"), cell),
                 ])
 
-        findings_table = Table(table_data, colWidths=[0.4 * inch, 2.5 * inch, 1 * inch, 2 * inch, 1.5 * inch])
+        findings_table = Table(table_data, colWidths=[0.3 * inch, 2.1 * inch, 0.8 * inch, 1.9 * inch, 1.4 * inch])
         findings_table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.black),
@@ -137,36 +146,36 @@ def render_pdf(report: SecurityReport, output_path: str) -> str:
             story.append(Paragraph("No findings were identified in the reviewed material.", ss["BodyText"]))
 
         for i, finding in enumerate(sorted_findings, start=1):
-            story.append(Paragraph(f"5.{i} {finding.title}", ss["Heading2"]))
+            story.append(Paragraph(f"5.{i} {_text(finding.title)}", ss["Heading2"]))
             color = _severity_color(finding.severity)
             story.append(Paragraph(
-                f'<b>Severity: <font color="{color}">{finding.severity}</font></b>',
+                f'<b>Severity: <font color="{color}">{_text(finding.severity)}</font></b>',
                 ss["BodyText"],
             ))
             if finding.source_file:
-                story.append(Paragraph(f"<b>Source:</b> {finding.source_file}", ss["BodyText"]))
+                story.append(Paragraph(f"<b>Source:</b> {_text(finding.source_file)}", ss["BodyText"]))
             if finding.framework and finding.control_id:
                 story.append(Paragraph(
-                    f"<b>Framework Mapping:</b> {finding.framework} — {finding.control_id}",
+                    f"<b>Framework Mapping:</b> {_text(finding.framework)} — {_text(finding.control_id)}",
                     ss["BodyText"],
                 ))
             story.append(Paragraph("<b>Description</b>", ss["Label"]))
-            story.append(Paragraph(finding.description, ss["BodyText"]))
+            story.append(Paragraph(_text(finding.description), ss["BodyText"]))
             story.append(Paragraph("<b>Evidence</b>", ss["Label"]))
-            story.append(Paragraph(finding.evidence, ss["BodyText"]))
+            story.append(Paragraph(_text(finding.evidence), ss["BodyText"]))
             story.append(Paragraph("<b>Remediation</b>", ss["Label"]))
-            story.append(Paragraph(finding.remediation, ss["BodyText"]))
+            story.append(Paragraph(_text(finding.remediation), ss["BodyText"]))
             story.append(Spacer(1, 0.2 * inch))
 
         story.append(Paragraph("6. Recommendations Summary", ss["Heading1"]))
-        items = [ListItem(Paragraph(rec, ss["BodyText"])) for rec in report.recommendations_summary]
+        items = [ListItem(Paragraph(_text(rec), ss["BodyText"])) for rec in report.recommendations_summary]
         if items:
             story.append(ListFlowable(items, bulletType="bullet"))
 
         if report.diagram and is_valid_mermaid(report.diagram):
             story.append(PageBreak())
             story.append(Paragraph("7. Architecture Diagram (Mermaid source)", ss["Heading1"]))
-            diagram_text = "<br/>".join(report.diagram.splitlines())
+            diagram_text = "<br/>".join(escape(line) for line in report.diagram.splitlines())
             story.append(Paragraph(f'<pre fontName="Courier" fontSize="9">{diagram_text}</pre>', ss["Mono"]))
 
         doc.build(story)
