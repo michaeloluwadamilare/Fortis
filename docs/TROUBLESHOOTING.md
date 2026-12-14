@@ -266,3 +266,12 @@
   Result: Llama-3.1-8B loads with all layers on the GPU and replies.
 - **Still to fix in `setup.ps1`:** test the engine with `llama_backend_init()`, not just an import; try `cu130` before `cu124`; handle CPUs without AVX-512, for example by building the CPU library as above or using a build with runtime CPU-feature dispatch (`GGML_CPU_ALL_VARIANTS`).
 - **Commit:** not yet committed
+
+### 19. Evidence PDFs corrupted when the repo is checked out on Windows
+
+- **Date:** 2026-12-14
+- **Step:** Committing run 04 evidence on Windows
+- **Error:** Git warned `LF will be replaced by CRLF` for a PDF. Runs 01–03 on the Windows checkout were 170–190 bytes larger than in the repo (e.g. 52,953 → 53,143 bytes), so the files on disk were corrupted.
+- **Cause:** `.gitattributes` has `* text=auto` and nothing marking PDFs as binary. Git treated the PDFs as text and converted their line endings on Windows checkout. The copies stored in the repo were never affected, because they were committed on macOS.
+- **Fix:** Marked `*.pdf`, `*.png` and `*.ico` as `binary` in `.gitattributes` and restored the evidence PDFs from the repo. All four now match the repo byte for byte.
+- **Commit:** see git log ("Stop git converting line endings in binary files")
