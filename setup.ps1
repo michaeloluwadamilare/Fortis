@@ -15,29 +15,48 @@ Write-Host "  ----------------------------------------" -ForegroundColor DarkGra
 
 # 1. Python check
 $py = $null
-# matplotlib>=3.11 (requirements.txt) needs Python 3.11+.
-foreach ($c in @("python", "py")) {
+$pyArgs = @()
+# Prefer wheels-supported Python versions; Python 3.15 is newer than the current
+# llama-cpp-python Windows wheel matrix and should not be selected automatically.
+foreach ($version in @("3.14", "3.13", "3.12", "3.11")) {
     try {
-        & $c -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" 2>$null
-        if ($LASTEXITCODE -eq 0) { $py = $c; break }
+        & py "-$version" -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" 2>$null
+        if ($LASTEXITCODE -eq 0) { $py = "py"; $pyArgs = @("-$version"); break }
     } catch {}
+}
+if (-not $py) {
+    foreach ($c in @("python", "py")) {
+        try {
+            & $c -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" 2>$null
+            if ($LASTEXITCODE -eq 0) { $py = $c; break }
+        } catch {}
+    }
 }
 $LASTEXITCODE = 0
 if (-not $py) {
     Write-Host ""
     Write-Host "  [X] Python 3.11+ not found." -ForegroundColor Red
-    Write-Host "      Install it from https://www.python.org/downloads/" -ForegroundColor Yellow
+    Write-Host "      Install Python 3.13 or 3.14 from https://www.python.org/downloads/" -ForegroundColor Yellow
     Write-Host "      IMPORTANT: tick 'Add python.exe to PATH' in the installer." -ForegroundColor Yellow
     Read-Host "  Press Enter to exit"
     exit 1
 }
-Write-Host "  [ok] $(& $py --version)"
+Write-Host "  [ok] $(& $py @pyArgs --version)"
 
 # 2. venv
 Set-Location $PSScriptRoot
-if (-not (Test-Path ".venv\Scripts\python.exe")) {
+$venvPy = ".\.venv\Scripts\python.exe"
+if (Test-Path $venvPy) {
+    $venvVersion = & $venvPy -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
+    $targetVersion = & $py @pyArgs -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
+    if ($venvVersion -and $targetVersion -and $venvVersion -ne $targetVersion) {
+        Write-Host "  [..] Recreating virtual environment for Python $targetVersion (was $venvVersion)..."
+        Remove-Item -Recurse -Force ".venv"
+    }
+}
+if (-not (Test-Path $venvPy)) {
     Write-Host "  [..] Creating virtual environment (one-time)..."
-    & $py -m venv .venv
+    & $py @pyArgs -m venv .venv
     if ($LASTEXITCODE -ne 0) { Write-Host "  [X] venv creation failed" -ForegroundColor Red; Read-Host "  Press Enter to exit"; exit 1 }
 } else {
     Write-Host "  [ok] Virtual environment exists"
@@ -75,7 +94,9 @@ if ($LASTEXITCODE -ne 0) {
     }
 
     if (Test-Path "$venvPy") {
-        & $venvPy -m pip uninstall --disable-pip-version-check --yes llama_cpp_python 2>$null | Out-Null
+        if (Test-LlamaImport) {
+            & $venvPy -m pip uninstall --disable-pip-version-check --yes llama_cpp_python 2>$null | Out-Null
+        }
         $LASTEXITCODE = 0
     }
 
