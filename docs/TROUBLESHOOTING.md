@@ -43,6 +43,7 @@
 - **[macOS]** First generated report (before Issues 4–5): every Evidence section is empty, all findings rated High, all mapped to CIS_BENCHMARKS with CIS Controls IDs, Telnet remediation is wrong, and the obvious issues (`admin123`, `snmp_community: public`, `syslog_server: 0.0.0.0`) are not quoted.
 - **[Windows]** `setup.ps1` only checks `import llama_cpp`, so an engine that imports but crashes on load passes as "[ok] AI engine present" (Issue 18). It also tries the `cu124` wheel, which can't run on RTX 50-series GPUs, and has no fallback for CPUs without AVX-512. This machine works through a manual workaround that a fresh `setup.ps1` run won't reproduce.
 - **[Both]** Streamed chat replies are capped at 2048 tokens and cut off with no log (Issue 20). Left unfixed on purpose until the baseline is measured.
+- **[Both]** Qwen3.5 4B can fall into a repetition loop until the token limit (Issue 21). Left unfixed on purpose until the baseline is measured.
 - **[Windows]** `setup.ps1` exits instead of falling back to the CPU wheel when the CUDA install fails.
 
 ## Checks with no failure
@@ -293,4 +294,13 @@
 - **Error:** The answer stops mid-sentence ("Enforce TLS 1."). The copy stored in `engagements.sqlite3` stops at the same place (8,217 characters), so it isn't a display problem.
 - **Cause:** `chat_stream()` in `engine/llama_engine.py` passes a fixed `max_tokens=2048`. The `Reply truncated` warning added in Issue 14 is only in the non-streaming `chat()` path, so streamed replies, which the chat UI uses, are cut off silently. Qwen3.5's hidden reasoning tokens may also use part of the same budget.
 - **Fix:** **Not fixed yet, on purpose.** The cut-off is part of Fortis as shipped, so it stays in the baseline. Planned: log truncation in the streaming path, review the limit, then re-run Q01 and compare.
+- **Commit:** n/a (logged only)
+
+### 21. Qwen3.5 4B gets stuck in a repetition loop
+
+- **Date:** 2026-12-16
+- **Step:** Smoke test of `eval/run_eval.py`: case `lab1-q01` (OWASP question, empty engagement), run twice
+- **Error:** Run 1 began normally, then repeated `:2023:2023:2023…` until it hit the 2048-token limit (2,466 characters, issue recall 0.00). Run 2 of the same question gave a long, sensible answer, also cut off at 2048 tokens (recall 0.64).
+- **Cause:** Not yet investigated. Chat runs at `temperature=0.2` with no repetition penalty: `_complete()` in `engine/llama_engine.py` doesn't set one, and llama-cpp-python's default is `repeat_penalty=1.0` (off), and a small quantised model can lock into a loop. Because the loop runs until the token limit, Issue 20 also means nothing warns about it.
+- **Fix:** **Not fixed yet, on purpose.** It's part of Fortis as shipped, so it stays in the baseline. It also means results vary between runs, so the baseline uses `--repeats 3`. Planned: measure how often it happens in the baseline, then test a repetition penalty against that rate.
 - **Commit:** n/a (logged only)
