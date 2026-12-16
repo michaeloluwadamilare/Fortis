@@ -62,9 +62,11 @@ def test_issue_recall_matches_any_pattern():
     issues = [
         {"id": "acl", "any": ["permit ip any any", "PERMIT_ALL"]},
         {"id": "snmp", "any": ["community.{0,20}public"]},
+        {"id": "nat", "severity": "low", "any": ["NAT_ACL"]},
     ]
     result = scoring.issue_recall("The PERMIT_ALL ACL is applied inbound.", issues)
-    assert result == {"found": ["acl"], "missed": ["snmp"], "recall": 0.5}
+    assert result["found"] == ["acl"] and result["missed"] == ["snmp", "nat"]
+    assert result["recall"] == 1 / 3 and result["recall_core"] == 0.5
     assert scoring.issue_recall("anything", [])["recall"] is None
 
 
@@ -105,3 +107,29 @@ def test_dataset_issue_sets_are_valid_regex():
         assert case["fixture"] in dataset["fixtures"]
         for name in case.get("expected_issue_sets") or []:
             assert name in dataset["issue_sets"]
+
+
+def test_strict_patterns_reject_passing_mentions():
+    import json
+    import os
+
+    path = os.path.join(os.path.dirname(scoring.__file__), "datasets", "lab_v1.json")
+    with open(path, encoding="utf-8") as f:
+        sets = json.load(f)["issue_sets"]
+    issues = {i["id"]: i for group in sets.values() for i in group}
+    cases = {
+        "fw-ospf-no-auth": ("The router runs OSPF area 0.", "OSPF has no authentication configured."),
+        "iam-deny-mfa": ("Enable MFA for all users.", "DenyMFASetup blocks users from enrolling MFA devices."),
+        "iam-s3-any-account": ("S3 buckets should be encrypted.", "Any AWS account can read and delete objects."),
+        "iam-kms": ("Use KMS for encryption.", "Anyone can call kms:Decrypt."),
+        "iam-cloudtrail": ("Enable CloudTrail in all regions.", "Anyone can stop CloudTrail logging."),
+        "app-md5-passwords": ("The session token uses MD5.", "Passwords are hashed with MD5."),
+        "app-yaml-load": ("Config is stored as YAML.", "yaml.load on request data allows code execution."),
+        "fw-ssh-v1": ("SSH is enabled.", "SSH protocol version 1 is obsolete."),
+        "fw-permit-any-any": ("ACLs exist.", "The WAN ACL allows any to any."),
+        "iam-full-admin": ("Review admin roles.", "It grants all actions on all resources."),
+    }
+    for issue_id, (lazy, good) in cases.items():
+        result = scoring.issue_recall(lazy, [issues[issue_id]])
+        assert result["recall"] == 0, (issue_id, lazy)
+        assert scoring.issue_recall(good, [issues[issue_id]])["recall"] == 1, (issue_id, good)

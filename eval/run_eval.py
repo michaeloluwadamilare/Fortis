@@ -157,6 +157,7 @@ def summarise(results):
             "errors": len(errors),
             "latency_s": _mean([x["latency_s"] for x in res]),
             "issue_recall": _mean([x["issues"]["recall"] for x in res]),
+            "issue_recall_core": _mean([x["issues"].get("recall_core") for x in res]),
             "precision_at_k": _mean([x.get("precision_at_k") for x in res]),
             "citations": _mean([x["citations"]["count"] for x in res if "citations" in x]),
             "citations_in_context": _mean([x["citations"]["in_context_rate"] for x in res if "citations" in x]),
@@ -186,7 +187,7 @@ def write_outputs(out_dir, meta, results, rows):
         for row in rows:
             w.writerow({**row, "manual_correctness_0_2": "", "manual_notes": ""})
 
-    cols = ["case_id", "type", "runs", "errors", "latency_s", "issue_recall", "precision_at_k",
+    cols = ["case_id", "type", "runs", "errors", "latency_s", "issue_recall", "issue_recall_core", "precision_at_k",
             "citations", "citations_in_context", "citations_not_in_corpus", "truncated", "findings", "mapping_valid"]
     lines = [
         f"# Eval run: {meta['label']}",
@@ -199,7 +200,8 @@ def write_outputs(out_dir, meta, results, rows):
         "|" + "---|" * len(cols),
         *["| " + " | ".join(_fmt(r[c]) for c in cols) + " |" for r in rows],
         "",
-        f"Mean issue recall: {_fmt(_mean([r['issue_recall'] for r in rows]))} · "
+        f"Mean issue recall: {_fmt(_mean([r['issue_recall'] for r in rows]))} "
+        f"(core: {_fmt(_mean([r['issue_recall_core'] for r in rows]))}) · "
         f"mean precision@k: {_fmt(_mean([r['precision_at_k'] for r in rows]))} · "
         f"mean citations in context: {_fmt(_mean([r['citations_in_context'] for r in rows]))} · "
         f"mean report mapping validity: {_fmt(_mean([r['mapping_valid'] for r in rows]))}",

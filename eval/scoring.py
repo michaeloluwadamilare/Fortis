@@ -95,7 +95,10 @@ def issue_recall(text: str, expected_issues: List[Dict]) -> Dict:
         hit = any(re.search(p, text, re.I | re.M) for p in issue["any"])
         (found if hit else missed).append(issue["id"])
     n = len(expected_issues)
-    return {"found": found, "missed": missed, "recall": (len(found) / n) if n else None}
+    core = [i["id"] for i in expected_issues if i.get("severity") != "low"]
+    core_found = [i for i in found if i in core]
+    return {"found": found, "missed": missed, "recall": (len(found) / n) if n else None,
+            "recall_core": (len(core_found) / len(core)) if core else None}
 
 
 def looks_truncated(text: str) -> bool:

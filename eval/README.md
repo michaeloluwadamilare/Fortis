@@ -28,6 +28,7 @@ Each fixture (a set of sample documents) gets a fresh engagement, deleted afterw
 | Metric | Meaning |
 |---|---|
 | `issue_recall` | Share of the case's expected issues the answer (or report) mentions, matched by keyword patterns |
+| `issue_recall_core` | The same, leaving out issues marked `"severity": "low"` in the dataset |
 | `precision_at_k` | Share of retrieved framework chunks from the framework(s) the question names |
 | `citations_in_context` | Share of control IDs cited in the answer that appear in the retrieved context |
 | `citations_not_in_corpus` | Cited IDs that don't exist in the Fortis framework corpus |
