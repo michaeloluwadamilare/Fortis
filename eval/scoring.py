@@ -1,0 +1,135 @@
+"""Automatic scoring for eval answers and reports. Pure functions, no model or server."""
+
+import json
+import os
+import re
+from typing import Dict, Iterable, List, Optional
+
+_FRAMEWORK_DIR = os.path.join(os.path.dirname(__file__), "..", "core", "frameworks")
+
+# Citation patterns, each normalised to the corpus ID format.
+_CITATION_PATTERNS = [
+    (re.compile(r"\bA(\d{1,2}):(20\d\d)\b"), lambda m: f"A{int(m.group(1)):02d}:{m.group(2)}"),
+    (re.compile(r"\bCWE-\d+\b"), lambda m: m.group(0)),
+    (re.compile(r"\bTA\d{4}\b"), lambda m: m.group(0)),
+    (re.compile(r"\bT\d{4}(?:\.\d{3})?\b"), lambda m: m.group(0)),
+    (re.compile(r"\b(?:AC|AT|AU|CA|CM|CP|IA|IR|MA|MP|PE|PL|PM|PS|PT|RA|SA|SC|SI|SR)-\d{1,2}\b"), lambda m: m.group(0)),
+    (re.compile(r"\b(?:GV|ID|PR|DE|RS|RC)\.[A-Z]{2}\b"), lambda m: m.group(0)),
+    (re.compile(r"\bCIS[- ](?:Control\s*)?(\d{1,2}(?:\.\d{1,2})?)\b"), lambda m: f"CIS-{m.group(1)}"),
+    (re.compile(r"\bArt\.\s?(\d{1,3})\b"), lambda m: f"Art.{m.group(1)}"),
+    (re.compile(r"\bA\.\d{1,2}\.\d{1,2}\b"), lambda m: m.group(0)),
+    (re.compile(r"\bReq(?:uirement)?\s?(\d{1,2})\b"), lambda m: f"Req{m.group(1)}"),
+    (re.compile(r"\bCC\d(?:\.\d)?\b"), lambda m: m.group(0)),
+]
+
+_DOC_CHUNK_RE = re.compile(r"^\[(.+?) — chunk (\d+)\]", re.M)
+_FRAMEWORK_HIT_RE = re.compile(r"^\[([A-Z0-9_\-]+) (\S+?)(?: \(.*\))?\] ", re.M)
+
+
+def load_corpus_ids(framework_dir: str = _FRAMEWORK_DIR) -> Dict[str, set]:
+    """Framework name -> set of control IDs in the seeded corpus."""
+    from core.frameworks import _FILES
+
+    ids = {}
+    for framework, filename in _FILES.items():
+        with open(os.path.join(framework_dir, filename), encoding="utf-8") as f:
+            ids[framework] = {str(c.get("id")) for c in json.load(f)}
+    return ids
+
+
+def parse_retrieved(context: str) -> Dict[str, list]:
+    """Split a build_context_block() string into document chunks and framework hits."""
+    return {
+        "doc_chunks": [(m.group(1), int(m.group(2))) for m in _DOC_CHUNK_RE.finditer(context)],
+        "framework_hits": [(m.group(1), m.group(2)) for m in _FRAMEWORK_HIT_RE.finditer(context)],
+    }
+
+
+def precision_at_k(framework_hits: List[tuple], expected_frameworks: Optional[Iterable[str]]) -> Optional[float]:
+    """Share of retrieved framework hits from a framework the question names. None if not applicable."""
+    if not expected_frameworks or not framework_hits:
+        return None if not expected_frameworks else 0.0
+    expected = set(expected_frameworks)
+    return sum(1 for fw, _ in framework_hits if fw in expected) / len(framework_hits)
+
+
+def extract_citations(text: str) -> List[str]:
+    """Distinct control IDs cited in text, in order of first appearance."""
+    found = []
+    for pattern, normalise in _CITATION_PATTERNS:
+        for m in pattern.finditer(text):
+            found.append((m.start(), normalise(m)))
+    seen, ordered = set(), []
+    for _, cid in sorted(found):
+        if cid not in seen:
+            seen.add(cid)
+            ordered.append(cid)
+    return ordered
+
+
+def citation_report(answer: str, context: Optional[str], corpus_ids: Dict[str, set]) -> Dict:
+    """Classify each citation: present in the retrieved context, and present in the corpus at all."""
+    all_ids = set().union(*corpus_ids.values()) if corpus_ids else set()
+    context_ids = set(extract_citations(context)) if context else set()
+    rows = []
+    for cid in extract_citations(answer):
+        rows.append({
+            "id": cid,
+            "in_context": cid in context_ids if context is not None else None,
+            "in_corpus": cid in all_ids,
+        })
+    n = len(rows)
+    grounded = sum(1 for r in rows if r["in_context"])
+    return {
+        "citations": rows,
+        "count": n,
+        "in_context_rate": (grounded / n) if n and context is not None else None,
+        "not_in_corpus": [r["id"] for r in rows if not r["in_corpus"]],
+    }
+
+
+def issue_recall(text: str, expected_issues: List[Dict]) -> Dict:
+    """Which expected issues the text mentions. Each issue matches if any of its regexes does."""
+    found, missed = [], []
+    for issue in expected_issues:
+        hit = any(re.search(p, text, re.I | re.M) for p in issue["any"])
+        (found if hit else missed).append(issue["id"])
+    n = len(expected_issues)
+    return {"found": found, "missed": missed, "recall": (len(found) / n) if n else None}
+
+
+def looks_truncated(text: str) -> bool:
+    """Heuristic: a reply that stops without closing punctuation, a table row or a code fence."""
+    t = text.rstrip()
+    if not t:
+        return True
+    if t.count("```") % 2 == 1:
+        return True
+    last_line = t.splitlines()[-1].strip()
+    if last_line.startswith("|") and not last_line.endswith("|"):
+        return True  # stopped inside a table row
+    return t[-1] not in ".!?)]}|*`\"'>:"
+
+
+def mapping_validity(findings: List[Dict], corpus_ids: Dict[str, set]) -> Dict:
+    """For report findings: is each (framework, control_id) pair a real entry in the corpus?
+    Checks existence only, not whether the control fits the finding."""
+    rows = []
+    for f in findings:
+        fw, cid = f.get("framework"), f.get("control_id")
+        rows.append({
+            "title": f.get("title"),
+            "framework": fw,
+            "control_id": cid,
+            "valid": bool(fw and cid and cid in corpus_ids.get(fw, set())),
+        })
+    n = len(rows)
+    return {"mappings": rows, "valid_rate": (sum(r["valid"] for r in rows) / n) if n else None}
+
+
+def severity_spread(findings: List[Dict]) -> Dict[str, int]:
+    counts: Dict[str, int] = {}
+    for f in findings:
+        sev = str(f.get("severity") or "Unknown")
+        counts[sev] = counts.get(sev, 0) + 1
+    return counts

@@ -1,0 +1,107 @@
+from eval import scoring
+
+# Shape of core.rag.build_context_block() output, from the manual Q01 run.
+CONTEXT = """=== Retrieved excerpts from uploaded documents ===
+
+[firewall-config.txt — chunk 0]
+hostname: fw-prod-01
+
+[firewall-config.txt — chunk 1]
+line vty 0 4
+
+=== Relevant framework controls ===
+
+[CWE_TOP25 CWE-79 (CWE Top 25 Most Dangerous Software Weaknesses 2023)] CWE-79: Improper Neutralization
+
+[CIS_CONTROLS CIS-9 (CIS Controls v8.1 (paraphrased))] Improve protections for email and web browsers
+
+[NIST_800-53 SI-10 (NIST SP 800-53 Rev.5)] Check the validity of information inputs
+
+[NIST_800-53 AU-2 (NIST SP 800-53 Rev.5)] Develop and maintain event logging"""
+
+# Fragment of the Llama-3.1-8B Q01 answer.
+LLAMA_Q01 = (
+    "A1:2017 - Injection: This risk is closely related to CWE-79 and CIS-5.2. "
+    "A2:2017 - Broken Authentication: related to NIST_800-53 SI-10. "
+    "A3:2017 - Sensitive Data Exposure: related to GDPR Art.35 (DPIA)."
+)
+
+
+def test_parse_retrieved_splits_documents_and_frameworks():
+    parsed = scoring.parse_retrieved(CONTEXT)
+    assert parsed["doc_chunks"] == [("firewall-config.txt", 0), ("firewall-config.txt", 1)]
+    assert parsed["framework_hits"] == [
+        ("CWE_TOP25", "CWE-79"), ("CIS_CONTROLS", "CIS-9"), ("NIST_800-53", "SI-10"), ("NIST_800-53", "AU-2"),
+    ]
+
+
+def test_precision_at_k_for_owasp_question_is_zero():
+    hits = scoring.parse_retrieved(CONTEXT)["framework_hits"]
+    assert scoring.precision_at_k(hits, ["OWASP_TOP10"]) == 0.0
+    assert scoring.precision_at_k(hits, ["NIST_800-53"]) == 0.5
+    assert scoring.precision_at_k(hits, None) is None
+
+
+def test_extract_citations_normalises_ids():
+    assert scoring.extract_citations(LLAMA_Q01) == [
+        "A01:2017", "CWE-79", "CIS-5.2", "A02:2017", "SI-10", "A03:2017", "Art.35",
+    ]
+
+
+def test_citation_report_flags_citations_missing_from_context():
+    report = scoring.citation_report(LLAMA_Q01, CONTEXT, scoring.load_corpus_ids())
+    by_id = {c["id"]: c for c in report["citations"]}
+    assert by_id["CWE-79"]["in_context"] and by_id["SI-10"]["in_context"]
+    assert not by_id["CIS-5.2"]["in_context"] and not by_id["Art.35"]["in_context"]
+    assert "CIS-5.2" in report["not_in_corpus"] and "A01:2017" in report["not_in_corpus"]
+    assert "Art.35" not in report["not_in_corpus"]  # GDPR Art.35 is in the corpus, just not retrieved
+    assert report["in_context_rate"] == 2 / 7
+
+
+def test_issue_recall_matches_any_pattern():
+    issues = [
+        {"id": "acl", "any": ["permit ip any any", "PERMIT_ALL"]},
+        {"id": "snmp", "any": ["community.{0,20}public"]},
+    ]
+    result = scoring.issue_recall("The PERMIT_ALL ACL is applied inbound.", issues)
+    assert result == {"found": ["acl"], "missed": ["snmp"], "recall": 0.5}
+    assert scoring.issue_recall("anything", [])["recall"] is None
+
+
+def test_looks_truncated():
+    # Real ending of the Qwen3.5 4B Q01 reply (Issue 20).
+    assert scoring.looks_truncated("| **Cryptographic Failures** | Critical | OWASP Top 10 (A02) | Enforce TLS 1.")
+    assert scoring.looks_truncated("Remediation:\n```mermaid\ngraph TD")
+    assert scoring.looks_truncated("Disable unencrypted services and")
+    assert not scoring.looks_truncated("Disable unencrypted services.")
+    assert not scoring.looks_truncated("| A | B |\n|---|---|\n| 1 | 2 |")
+
+
+def test_mapping_validity_checks_existence_not_fit():
+    findings = [
+        {"title": "Weak crypto", "framework": "MITRE_ATTACK", "control_id": "T1203"},
+        {"title": "Unencrypted services", "framework": "OWASP_TOP10", "control_id": "A06:2025"},
+        {"title": "Invented", "framework": "CIS_CONTROLS", "control_id": "CIS-5.2"},
+        {"title": "Unmapped", "framework": None, "control_id": None},
+    ]
+    result = scoring.mapping_validity(findings, scoring.load_corpus_ids())
+    assert [m["valid"] for m in result["mappings"]] == [True, True, False, False]
+    assert result["valid_rate"] == 0.5
+
+
+def test_dataset_issue_sets_are_valid_regex():
+    import json
+    import os
+    import re
+
+    path = os.path.join(os.path.dirname(scoring.__file__), "datasets", "lab_v1.json")
+    with open(path, encoding="utf-8") as f:
+        dataset = json.load(f)
+    patterns = [p for issues in dataset["issue_sets"].values() for i in issues for p in i["any"]]
+    patterns += [p for c in dataset["cases"] for i in c.get("expected_issues") or [] for p in i["any"]]
+    for p in patterns:
+        re.compile(p)
+    for case in dataset["cases"]:
+        assert case["fixture"] in dataset["fixtures"]
+        for name in case.get("expected_issue_sets") or []:
+            assert name in dataset["issue_sets"]

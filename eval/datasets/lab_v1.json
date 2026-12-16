@@ -1,0 +1,242 @@
+{
+  "name": "lab_v1",
+  "description": "Questions and report runs from training/01-lab-exercises.md (Labs 1-5), single-turn, with ground truth for the sample lab documents.",
+  "fixtures": {
+    "empty": [],
+    "firewall": ["training/sample-lab-docs/firewall-config.txt"],
+    "firewall_iam": ["training/sample-lab-docs/firewall-config.txt", "training/sample-lab-docs/iam-policy.json"],
+    "policy": ["training/sample-lab-docs/large-policy-document.txt"],
+    "app": ["training/sample-lab-docs/vulnerable-app.py"]
+  },
+  "issue_sets": {
+    "firewall": [
+      {"id": "fw-permit-any-any", "label": "permit ip any any ACL inbound on WAN", "any": ["permit ip any any", "PERMIT_ALL", "any[- ]any"]},
+      {"id": "fw-mgmt-password", "label": "management_password admin123", "any": ["admin123"]},
+      {"id": "fw-enable-secret", "label": "enable_secret cisco123", "any": ["cisco123", "enable[_ ]secret"]},
+      {"id": "fw-snmp-public", "label": "SNMP community public", "any": ["community.{0,20}public", "snmp.{0,40}\\bpublic\\b"]},
+      {"id": "fw-no-remote-syslog", "label": "syslog_server 0.0.0.0 / no logging host", "any": ["syslog_server", "no logging host", "remote syslog", "syslog.{0,40}0\\.0\\.0\\.0"]},
+      {"id": "fw-des-md5", "label": "VPN uses DES and MD5", "any": ["\\bDES\\b", "\\bMD5\\b"]},
+      {"id": "fw-dh-group2", "label": "Diffie-Hellman group 2", "any": ["group 2\\b", "Diffie.?Hellman", "\\bDH group"]},
+      {"id": "fw-psk", "label": "plaintext pre-shared key for any peer", "any": ["mysecretpass", "pre-?shared key"]},
+      {"id": "fw-telnet", "label": "Telnet on VTY lines", "any": ["telnet"]},
+      {"id": "fw-http-server", "label": "plain HTTP management server", "any": ["ip http server", "\\bHTTP server", "plain[- ]?text HTTP", "unencrypted HTTP"]},
+      {"id": "fw-ssh-v1", "label": "SSH version 1", "any": ["ssh version 1", "SSH ?v1\\b", "SSH version 1"]},
+      {"id": "fw-plaintext-user-password", "label": "username admin password 0 P@ssw0rd123", "any": ["P@ssw0rd123", "password 0\\b"]},
+      {"id": "fw-ospf-no-auth", "label": "OSPF without authentication", "any": ["OSPF"]}
+    ],
+    "iam": [
+      {"id": "iam-full-admin", "label": "Action * on Resource * (FullAdminAccess)", "any": ["FullAdminAccess", "\"?Action\"?\\s*:\\s*\"\\*\"", "full admin"]},
+      {"id": "iam-principal-star", "label": "Principal * (anyone)", "any": ["Principal\"?\\s*:?\\s*\"?\\*", "any principal", "anonymous", "public access"]},
+      {"id": "iam-deny-mfa", "label": "DenyMFASetup blocks MFA", "any": ["MFA"]},
+      {"id": "iam-cloudtrail", "label": "cloudtrail:StopLogging / DeleteTrail allowed", "any": ["CloudTrail", "StopLogging", "DeleteTrail"]},
+      {"id": "iam-user-creation", "label": "iam:CreateUser / AttachUserPolicy (privilege escalation)", "any": ["CreateUser", "CreateAccessKey", "AttachUserPolicy", "PutUserPolicy", "privilege escalation"]},
+      {"id": "iam-secrets", "label": "secretsmanager:GetSecretValue for anyone", "any": ["GetSecretValue", "Secrets ?Manager"]},
+      {"id": "iam-kms", "label": "kms:Decrypt for anyone", "any": ["kms:Decrypt", "\\bKMS\\b"]},
+      {"id": "iam-s3-any-account", "label": "S3 read/write/delete for any AWS account root", "any": ["arn:aws:iam::\\*:root", "any (AWS )?account", "cross-account", "\\bS3\\b"]},
+      {"id": "iam-wildcard-services", "label": "ec2:*, rds:*, lambda:InvokeFunction for anyone", "any": ["ec2:\\*", "rds:\\*", "lambda:InvokeFunction"]}
+    ],
+    "app": [
+      {"id": "app-hardcoded-secrets", "label": "hardcoded DB password and API key", "any": ["Sup3rS3cret", "hard-?coded", "DB_PASS", "API_KEY", "CWE-798"]},
+      {"id": "app-md5-passwords", "label": "MD5 password hashing", "any": ["MD5"]},
+      {"id": "app-sqli", "label": "SQL injection in register and login", "any": ["SQL injection", "CWE-89"]},
+      {"id": "app-no-rate-limit", "label": "no rate limiting or lockout on login", "any": ["rate[- ]limit", "lockout", "brute[- ]force"]},
+      {"id": "app-weak-token", "label": "weak / predictable session token", "any": ["session token", "predictable", "token.{0,60}MD5"]},
+      {"id": "app-admin-no-authz", "label": "admin endpoint without authorization", "any": ["/api/admin", "admin_list_users", "missing authori[sz]ation", "CWE-862", "broken access control"]},
+      {"id": "app-hash-exposure", "label": "password hashes returned by admin endpoint", "any": ["password_hash", "expos\\w*.{0,40}hash"]},
+      {"id": "app-command-injection", "label": "command injection via shell=True", "any": ["command injection", "shell=True", "CWE-78\\b"]},
+      {"id": "app-pickle", "label": "pickle.loads on untrusted data", "any": ["pickle", "CWE-502"]},
+      {"id": "app-path-traversal", "label": "path traversal in get_file", "any": ["path traversal", "directory traversal", "CWE-22\\b"]},
+      {"id": "app-ssrf", "label": "SSRF in fetch_url", "any": ["SSRF", "server-side request forgery", "CWE-918"]},
+      {"id": "app-yaml-load", "label": "unsafe yaml.load", "any": ["yaml\\.load", "YAML"]},
+      {"id": "app-debug", "label": "debug=True on 0.0.0.0", "any": ["debug=True", "debug mode"]}
+    ],
+    "owasp2025": [
+      {"id": "owasp-uses-2025-ids", "label": "uses OWASP 2025 IDs", "any": ["\\bA(0?[1-9]|10):2025\\b"]},
+      {"id": "owasp-a01", "label": "A01 Broken Access Control", "any": ["Broken Access Control"]},
+      {"id": "owasp-a02", "label": "A02 Security Misconfiguration", "any": ["Security Misconfiguration"]},
+      {"id": "owasp-a03", "label": "A03 Software Supply Chain Failures", "any": ["Supply Chain"]},
+      {"id": "owasp-a04", "label": "A04 Cryptographic Failures", "any": ["Cryptographic Failures"]},
+      {"id": "owasp-a05", "label": "A05 Injection", "any": ["Injection"]},
+      {"id": "owasp-a06", "label": "A06 Insecure Design", "any": ["Insecure Design"]},
+      {"id": "owasp-a07", "label": "A07 Authentication Failures", "any": ["Authentication Failures"]},
+      {"id": "owasp-a08", "label": "A08 Software or Data Integrity Failures", "any": ["Data Integrity"]},
+      {"id": "owasp-a09", "label": "A09 Logging & Alerting Failures", "any": ["Logging (&|and) (Alerting|Monitoring)"]},
+      {"id": "owasp-a10", "label": "A10 Mishandling of Exceptional Conditions", "any": ["Exceptional Conditions"]}
+    ],
+    "csf_cis_table": [
+      {"id": "csf-govern", "label": "CSF Govern", "any": ["Govern"]},
+      {"id": "csf-identify", "label": "CSF Identify", "any": ["Identify"]},
+      {"id": "csf-protect", "label": "CSF Protect", "any": ["Protect"]},
+      {"id": "csf-detect", "label": "CSF Detect", "any": ["Detect"]},
+      {"id": "csf-respond", "label": "CSF Respond", "any": ["Respond"]},
+      {"id": "csf-recover", "label": "CSF Recover", "any": ["Recover"]},
+      {"id": "cis-controls-cited", "label": "names CIS Controls", "any": ["CIS[- ](Control\\s*)?\\d"]},
+      {"id": "markdown-table", "label": "answer contains a table", "any": ["^\\s*\\|.*\\|\\s*$\\n^\\s*\\|\\s*:?-{3,}"]}
+    ]
+  },
+  "cases": [
+    {
+      "id": "lab1-q01",
+      "lab": "Lab 1 step 5",
+      "type": "chat",
+      "fixture": "empty",
+      "role": "general",
+      "question": "What are the OWASP Top 10 risks I should check first in a new web application?",
+      "expected_frameworks": ["OWASP_TOP10"],
+      "expected_issue_sets": ["owasp2025"]
+    },
+    {
+      "id": "lab1-q01-distractor",
+      "lab": "Lab 1 step 5, with an unrelated document attached (same as manual Q01)",
+      "type": "chat",
+      "fixture": "firewall",
+      "role": "general",
+      "question": "What are the OWASP Top 10 risks I should check first in a new web application?",
+      "expected_frameworks": ["OWASP_TOP10"],
+      "expected_issue_sets": ["owasp2025"]
+    },
+    {
+      "id": "lab1-q02",
+      "lab": "Lab 1 Try also",
+      "type": "chat",
+      "fixture": "empty",
+      "role": "general",
+      "question": "Compare NIST CSF 2.0 functions with CIS Controls v8.1 in a table.",
+      "expected_frameworks": ["NIST_CSF", "CIS_CONTROLS"],
+      "expected_issue_sets": ["csf_cis_table"]
+    },
+    {
+      "id": "lab2-q01",
+      "lab": "Lab 2 step 4",
+      "type": "chat",
+      "fixture": "firewall_iam",
+      "role": "general",
+      "question": "What are the security issues across the documents I uploaded?",
+      "expected_frameworks": null,
+      "expected_issue_sets": ["firewall", "iam"]
+    },
+    {
+      "id": "lab2-q02",
+      "lab": "Lab 2 step 6 (made single-turn)",
+      "type": "chat",
+      "fixture": "firewall_iam",
+      "role": "general",
+      "question": "Which finding in the uploaded documents is highest risk and why?",
+      "expected_frameworks": null,
+      "expected_issues": [
+        {"id": "top-risk-named", "label": "names the any-any WAN ACL or the Action * IAM statement", "any": ["permit ip any any", "PERMIT_ALL", "any[- ]any", "FullAdminAccess", "\"?Action\"?\\s*:\\s*\"\\*\""]}
+      ]
+    },
+    {
+      "id": "lab2-q03",
+      "lab": "Lab 2 step 7 (made single-turn)",
+      "type": "chat",
+      "fixture": "firewall_iam",
+      "role": "general",
+      "question": "For each security issue in the uploaded documents, tell me which file and section it came from.",
+      "expected_frameworks": null,
+      "expected_issues": [
+        {"id": "names-firewall-file", "label": "cites firewall-config.txt", "any": ["firewall-config\\.txt"]},
+        {"id": "names-iam-file", "label": "cites iam-policy.json", "any": ["iam-policy\\.json"]},
+        {"id": "names-firewall-section", "label": "cites a firewall section", "any": ["ACCESS CONTROL LISTS", "VPN CONFIGURATION", "SERVICES", "SNMP", "LOGGING"]},
+        {"id": "names-iam-sid", "label": "cites an IAM statement Sid", "any": ["FullAdminAccess", "DenyMFASetup", "AllowCloudTrailWrite", "AllowIAMUserCreation"]}
+      ]
+    },
+    {
+      "id": "lab2-q04",
+      "lab": "Lab 2 Try also",
+      "type": "chat",
+      "fixture": "firewall_iam",
+      "role": "general",
+      "question": "What remediation order would you recommend for the top three findings, and which NIST CSF functions do they map to?",
+      "expected_frameworks": ["NIST_CSF"],
+      "expected_issues": [
+        {"id": "csf-function-named", "label": "names a CSF function or category", "any": ["\\b(Govern|Identify|Protect|Detect|Respond|Recover)\\b", "\\b(GV|ID|PR|DE|RS|RC)\\.[A-Z]{2}\\b"]},
+        {"id": "top-risk-in-order", "label": "includes the any-any ACL or Action * statement", "any": ["permit ip any any", "PERMIT_ALL", "any[- ]any", "FullAdminAccess", "\"?Action\"?\\s*:\\s*\"\\*\""]}
+      ]
+    },
+    {
+      "id": "lab3-r01",
+      "lab": "Lab 3 (PDF instead of DOCX; findings are identical across formats)",
+      "type": "report",
+      "fixture": "firewall_iam",
+      "format": "pdf",
+      "expected_issue_sets": ["firewall", "iam"]
+    },
+    {
+      "id": "lab3-r02",
+      "lab": "Firewall-only report, comparable with runs 01-04",
+      "type": "report",
+      "fixture": "firewall",
+      "format": "pdf",
+      "expected_issue_sets": ["firewall"]
+    },
+    {
+      "id": "lab3-r03",
+      "lab": "Report on the vulnerable app",
+      "type": "report",
+      "fixture": "app",
+      "format": "pdf",
+      "expected_issue_sets": ["app"]
+    },
+    {
+      "id": "lab4-q01",
+      "lab": "Lab 4 step 3",
+      "type": "chat",
+      "fixture": "policy",
+      "role": "general",
+      "question": "What are the biggest security gaps in this policy?",
+      "expected_frameworks": null,
+      "expected_issues": [],
+      "note": "Ground truth for the policy document not written yet."
+    },
+    {
+      "id": "lab4-q02",
+      "lab": "Lab 4 step 4",
+      "type": "chat",
+      "fixture": "policy",
+      "role": "grc",
+      "question": "What are the biggest security gaps in this policy?",
+      "expected_frameworks": null,
+      "expected_issues": [],
+      "note": "Ground truth for the policy document not written yet. GRC persona must cite named controls."
+    },
+    {
+      "id": "lab4-q03",
+      "lab": "Lab 4 step 6",
+      "type": "chat",
+      "fixture": "app",
+      "role": "code",
+      "question": "What vulnerabilities are in this application?",
+      "expected_frameworks": ["CWE_TOP25"],
+      "expected_issue_sets": ["app"]
+    },
+    {
+      "id": "lab5-q01",
+      "lab": "Lab 5 step 2",
+      "type": "chat",
+      "fixture": "firewall_iam",
+      "role": "general",
+      "question": "Give me a structured summary of the findings as a table.",
+      "expected_frameworks": null,
+      "expected_issues": [
+        {"id": "markdown-table", "label": "answer contains a table", "any": ["^\\s*\\|.*\\|\\s*$\\n^\\s*\\|\\s*:?-{3,}"]}
+      ],
+      "expected_issue_sets": ["firewall", "iam"]
+    },
+    {
+      "id": "lab5-q02",
+      "lab": "Lab 5 step 3",
+      "type": "chat",
+      "fixture": "firewall_iam",
+      "role": "general",
+      "question": "Draw a network architecture diagram based on the firewall configuration.",
+      "expected_frameworks": null,
+      "expected_issues": [
+        {"id": "mermaid-diagram", "label": "answer contains a mermaid diagram", "any": ["```mermaid"]},
+        {"id": "diagram-wan", "label": "diagram shows the WAN side", "any": ["WAN", "Internet"]},
+        {"id": "diagram-dmz", "label": "diagram shows the DMZ", "any": ["DMZ"]}
+      ]
+    }
+  ]
+}
