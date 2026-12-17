@@ -1,7 +1,9 @@
-from typing import List, Dict
+import re
+from typing import List, Dict, Optional
 
 from .config import settings
 from . import vectorstore
+from .token_utils import count_tokens
 
 SYSTEM_PERSONA = """You are Fortis, a senior cybersecurity consultant AI. You help clients \
 with security work: reviewing documents, configurations, code, and logs; explaining \
@@ -47,7 +49,34 @@ ROLE_PRESETS: Dict[str, str] = {
 }
 
 
-def build_context_block(engagement_id: str, query: str) -> str:
+_WHOLE_DOC_PATTERN = re.compile(
+    r"\bgaps?\b|\bmissing\b|\bnot (covered|addressed|included|mentioned)\b|\black(s|ing)?\b|"
+    r"\b(review|audit|assess)\w* (the |this |my )?(whole |entire |full )?(policy|policies|document|standard|procedure)",
+    re.I,
+)
+_REPLY_RESERVE_TOKENS = 2048  # chat max_tokens
+_PROMPT_RESERVE_TOKENS = 1536  # persona, role preset, framework controls, question
+
+
+def is_whole_document_question(query: str) -> bool:
+    """Gap-style questions need every section: an absent excerpt reads as an absent control."""
+    return bool(_WHOLE_DOC_PATTERN.search(query or ""))
+
+
+def _whole_documents(engagement_id: str, reserved_tokens: int) -> Optional[List[Dict]]:
+    """Every chunk of every uploaded file, in order, or None if they don't fit the context window."""
+    budget = settings.n_ctx - _REPLY_RESERVE_TOKENS - _PROMPT_RESERVE_TOKENS - reserved_tokens
+    hits, used = [], 0
+    for filename in vectorstore.list_engagement_files(engagement_id):
+        for i, text in enumerate(vectorstore.get_document_chunks(engagement_id, filename)):
+            used += count_tokens(text)
+            if used > budget:
+                return None
+            hits.append({"text": text, "metadata": {"filename": filename, "chunk_index": i}})
+    return hits or None
+
+
+def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0) -> str:
     if settings.rag_level == "basic":
         user_hits = vectorstore.query_user_documents(engagement_id, query, settings.top_k_user_doc)
         framework_hits = vectorstore.query_frameworks(query, settings.top_k_framework)
@@ -74,9 +103,26 @@ def build_context_block(engagement_id: str, query: str) -> str:
             query, settings.top_k_framework, settings.rerank_candidate_multiplier
         )
 
+    if is_whole_document_question(query):
+        full = _whole_documents(engagement_id, reserved_tokens)
+        if full is not None:
+            return _format_context(full, framework_hits, complete=True)
+        return _format_context(user_hits, framework_hits, complete=False, partial_gap_warning=True)
+    return _format_context(user_hits, framework_hits, complete=False)
+
+
+def _format_context(user_hits, framework_hits, complete: bool, partial_gap_warning: bool = False) -> str:
     parts = []
-    if user_hits:
+    if user_hits and complete:
+        parts.append("=== Full text of uploaded documents (every section is included) ===")
+    elif user_hits:
         parts.append("=== Retrieved excerpts from uploaded documents ===")
+        if partial_gap_warning:
+            parts.append(
+                "These are only some sections of the documents. If a topic is absent here, say it is "
+                "\"not in the sections reviewed\" rather than missing from the document."
+            )
+    if user_hits:
         for h in user_hits:
             meta = h["metadata"]
             parts.append(
@@ -110,7 +156,11 @@ def build_chat_messages(
     # Persisted history can be long; the model window stays bounded to the
     # most recent turns regardless of how much the UI sends.
     history = (history or [])[-_LLM_HISTORY_WINDOW:]
-    context = build_context_block(engagement_id, retrieval_query if retrieval_query is not None else user_message)
+    context = build_context_block(
+        engagement_id,
+        retrieval_query if retrieval_query is not None else user_message,
+        reserved_tokens=sum(count_tokens(m.get("content", "")) for m in history),
+    )
 
     system_content = SYSTEM_PERSONA
     if role in ROLE_PRESETS:
