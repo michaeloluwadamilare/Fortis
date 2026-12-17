@@ -1,16 +1,16 @@
 case_id,type,runs,errors,latency_s,issue_recall,issue_recall_core,precision_at_k,citations,citations_in_context,citations_not_in_corpus,truncated,findings,mapping_valid,manual_correctness_0_2,manual_notes
-lab1-q01,chat,3,0,13.377,0.394,0.394,0.0,12.333,0.387,6.333,2,,,,
-lab1-q01-distractor,chat,3,0,13.357,0.727,0.727,0.0,20.333,0.089,11,0,,,,
-lab1-q02,chat,3,0,5.713,0.958,0.958,0.25,7.667,0.408,0,0,,,,
-lab2-q01,chat,3,0,14.067,0.653,0.712,,7.333,0.089,1.667,2,,,,
-lab2-q02,chat,3,0,11.367,1.0,1.0,,8,0.097,1,1,,,,
-lab2-q03,chat,3,0,14.057,1.0,1.0,,10,0.219,2.667,2,,,,
-lab2-q04,chat,3,0,9.88,1.0,1.0,0.25,10,0.214,2.667,0,,,,
-lab3-r01,report,3,0,13.993,0.583,0.636,,,,,0,9.333,0.933,,
-lab3-r02,report,3,0,11.843,0.857,0.923,,,,,0,8.333,0.917,,
-lab3-r03,report,3,0,13.593,0.762,0.821,,,,,0,10.667,0.127,,
-lab4-q01,chat,3,0,13.347,0.273,0.333,,12.333,0.028,5,1,,,,
-lab4-q02,chat,3,0,13.317,0.242,0.296,,12.333,0.026,6,2,,,,
-lab4-q03,chat,3,0,13.93,0.619,0.667,0.0,9.667,0.189,1.667,2,,,,
-lab5-q01,chat,3,0,8.857,0.533,0.58,,4,0.361,0,0,,,,
-lab5-q02,chat,3,0,9.103,1.0,1.0,,4.667,0.417,0.333,0,,,,
+lab1-q01,chat,3,0,13.377,0.394,0.394,0.0,12.333,0.387,6.333,2,,,0,"Run 1 stuck in a repetition loop (Issue 21). Run 3 invented OWASP categories (""Availability Failures"") and wrong CWE names. Run 2 partly right but used 2021, not the corpus's 2025"
+lab1-q01-distractor,chat,3,0,13.357,0.727,0.727,0.0,20.333,0.089,11,0,,,1,Correctly said the firewall file doesn't fit the question. OWASP list is 2021 not 2025; CIS control numbers wrong; quoted NIST text is made up
+lab1-q02,chat,3,0,5.713,0.958,0.958,0.25,7.667,0.408,0,0,,,0,"CIS v8.1 control names and numbers invented in all 3 runs (e.g. ""Control 9: Incident Response""). Runs 1 and 3 list only 4-5 of CSF 2.0's 6 functions"
+lab2-q01,chat,3,0,14.067,0.653,0.712,,7.333,0.089,1.667,2,,,1,Firewall findings accurate with verbatim evidence. IAM coverage incomplete; control IDs often wrong (SC-8 called key management); 2 of 3 runs cut off
+lab2-q02,chat,3,0,11.367,1.0,1.0,,8,0.097,1,1,,,2,"Correctly picks permit ip any any on the WAN as highest risk, with sound reasoning, in all 3 runs. Minor errors in supporting detail (NAT ""exposes"" LAN; MFA deny blocks root)"
+lab2-q03,chat,3,0,14.057,1.0,1.0,,10,0.219,2.667,2,,,1,"File and statement attribution correct. Framework mappings often nonsense (PE-2 physical access for IAM, TA0040 everywhere); PSK ""broadcast to 0.0.0.0"" wrong"
+lab2-q04,chat,3,0,9.88,1.0,1.0,0.25,10,0.214,2.667,0,,,1,"Sensible remediation order. Claims ""NIST CSF 2.0"" but cites CSF 1.1 IDs (PR.AC-5, DE.CM-1); calls the device a Cisco ASA"
+lab3-r01,report,3,0,13.993,0.583,0.636,,,,,0,9.333,0.933,1,"Finds the any/any ACL, crypto, SNMP, logging and the main IAM issues with real evidence. Misses IAM privilege escalation, Secrets Manager, KMS, S3 cross-account. Run 1 advises increasing SSH retries"
+lab3-r02,report,3,0,11.843,0.857,0.923,,,,,0,8.333,0.917,2,"Best output: covers 11-13 of 13 core firewall issues in 7-10 findings, verbatim evidence, sensible severity spread. Run 2 has duplicates and says to increase SSH retries"
+lab3-r03,report,3,0,13.593,0.762,0.821,,,,,0,10.667,0.127,1,"Every major code vulnerability found with real code evidence. OWASP mappings mostly wrong (command injection as A01, SSRF as A02); misses the admin endpoint's missing authorisation"
+lab4-q01,chat,3,0,13.347,0.273,0.333,,12.333,0.028,5,1,,,0,"All 3 runs claim the policy has no MFA requirement, which is false (section 3.4). Run 2 also claims no IR plan or SBOM, though sections 8, 7.3 and 7.7 exist. Retrieved context never included 2.6-3.5 or 6.3-8.6"
+lab4-q02,chat,3,0,13.317,0.242,0.296,,12.333,0.026,6,2,,,0,"GRC mode repeats the false ""no MFA"" claim and says there's no incident response policy (section 8 exists). Invented ""shadow IT contradiction"". Same retrieval gap as lab4-q01"
+lab4-q03,chat,3,0,13.93,0.619,0.667,0.0,9.667,0.189,1.667,2,,,1,"Core vulnerabilities correct, with good source-to-sink data flows. Misses hardcoded secrets and debug mode in all runs; wrong ATT&CK/OWASP refs; invented line numbers"
+lab5-q01,chat,3,0,8.857,0.533,0.58,,4,0.361,0,0,,,1,Tables render and cover the main issues. Run 1 rates 11 of 13 rows Critical; run 2 says S3 grants s3:* (wrong); several IAM issues missed
+lab5-q02,chat,3,0,9.103,1.0,1.0,,4.667,0.417,0.333,0,,,1,Mermaid diagrams produced every run. Run 2 faithful to the config; others invent hosts and services and claim NAT exposes the LAN
