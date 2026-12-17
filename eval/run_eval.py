@@ -5,6 +5,9 @@ Then:                    .venv\\Scripts\\python.exe -m eval.run_eval --label bas
 
 Each fixture gets a fresh engagement, so runs don't share state. Results go to
 eval/results/<timestamp>_<label>/ (results.json, summary.csv, summary.md).
+
+After editing the dataset's ground truth, re-score a saved run without the model:
+    .venv\\Scripts\\python.exe -m eval.run_eval --rescore eval/results/<run>
 """
 
 import argparse
@@ -123,9 +126,6 @@ def run_report(client, case, engagement_id, corpus_ids, issues):
     findings, raw_path = _report_findings(engagement_id, since)
     if findings is None:
         return {"error": "report generated but findings could not be read from the raw log", "latency_s": round(latency, 2), "report": meta}
-    text = "\n".join(
-        " ".join(str(f.get(k) or "") for k in ("title", "description", "evidence", "remediation")) for f in findings
-    )
     return {
         "latency_s": round(latency, 2),
         "report": meta,
@@ -134,8 +134,14 @@ def run_report(client, case, engagement_id, corpus_ids, issues):
         "findings_count": len(findings),
         "severity": scoring.severity_spread(findings),
         "mappings": scoring.mapping_validity(findings, corpus_ids),
-        "issues": scoring.issue_recall(text, issues),
+        "issues": scoring.issue_recall(_findings_text(findings), issues),
     }
+
+
+def _findings_text(findings):
+    return "\n".join(
+        " ".join(str(f.get(k) or "") for k in ("title", "description", "evidence", "remediation")) for f in findings
+    )
 
 
 def _mean(values):
@@ -175,17 +181,48 @@ def _fmt(v):
     return f"{v:.2f}" if isinstance(v, float) else str(v)
 
 
+def _read_manual(out_dir):
+    """Manual scores already typed into summary.csv, so a re-score keeps them."""
+    path = os.path.join(out_dir, "summary.csv")
+    if not os.path.exists(path):
+        return {}
+    with open(path, newline="", encoding="utf-8") as f:
+        return {r["case_id"]: {k: r.get(k, "") for k in ("manual_correctness_0_2", "manual_notes")} for r in csv.DictReader(f)}
+
+
+def rescore(run_dir, dataset_path):
+    with open(os.path.join(run_dir, "results.json"), encoding="utf-8") as f:
+        saved = json.load(f)
+    with open(dataset_path, encoding="utf-8") as f:
+        dataset = json.load(f)
+    with open(dataset_path, "rb") as f:
+        dataset_hash = hashlib.sha256(f.read()).hexdigest()[:12]
+    cases = {c["id"]: c for c in dataset["cases"]}
+    for r in saved["results"]:
+        res = r["result"]
+        if "error" in res:
+            continue
+        issues = _expected_issues(cases[r["case_id"]], dataset["issue_sets"])
+        text = res["answer"] if r["type"] == "chat" else _findings_text(res["findings"])
+        res["issues"] = scoring.issue_recall(text, issues)
+    meta = saved["meta"]
+    meta["rescored"] = f"{datetime.now(timezone.utc).isoformat(timespec='seconds')} with {dataset['name']} ({dataset_hash})"
+    write_outputs(run_dir, meta, saved["results"], summarise(saved["results"]))
+    print(f"Re-scored: {run_dir}")
+
+
 def write_outputs(out_dir, meta, results, rows):
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "results.json"), "w", encoding="utf-8") as f:
         json.dump({"meta": meta, "results": results}, f, indent=2, ensure_ascii=False)
 
     with open(os.path.join(out_dir, "summary.csv"), "w", newline="", encoding="utf-8") as f:
+        manual = _read_manual(out_dir)
         fields = list(rows[0].keys()) + ["manual_correctness_0_2", "manual_notes"]
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         for row in rows:
-            w.writerow({**row, "manual_correctness_0_2": "", "manual_notes": ""})
+            w.writerow({**row, **manual.get(row["case_id"], {"manual_correctness_0_2": "", "manual_notes": ""})})
 
     cols = ["case_id", "type", "runs", "errors", "latency_s", "issue_recall", "issue_recall_core", "precision_at_k",
             "citations", "citations_in_context", "citations_not_in_corpus", "truncated", "findings", "mapping_valid"]
@@ -217,7 +254,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base-url", default="http://127.0.0.1:8757")
     ap.add_argument("--dataset", default=os.path.join(ROOT, "eval", "datasets", "lab_v1.json"))
-    ap.add_argument("--label", required=True, help="e.g. baseline, enh1-framework-retrieval")
+    ap.add_argument("--label", help="e.g. baseline, enh1-framework-retrieval")
+    ap.add_argument("--rescore", metavar="RUN_DIR", help="re-score a saved run's answers with the current dataset")
     ap.add_argument("--cases", help="comma-separated case ids (default: all)")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--skip-reports", action="store_true")
@@ -225,6 +263,10 @@ def main():
     ap.add_argument("--keep-engagements", action="store_true")
     ap.add_argument("--out", default=os.path.join(ROOT, "eval", "results"))
     args = ap.parse_args()
+    if args.rescore:
+        return rescore(args.rescore, args.dataset)
+    if not args.label:
+        ap.error("--label is required")
 
     with open(args.dataset, encoding="utf-8") as f:
         dataset = json.load(f)
