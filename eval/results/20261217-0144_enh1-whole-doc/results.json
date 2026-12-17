@@ -1,0 +1,1063 @@
+{
+  "meta": {
+    "label": "enh1-whole-doc",
+    "run_id": "20261217-0144",
+    "started_utc": "2026-12-17T01:44:48+00:00",
+    "model": "Qwen3.5-4B-Q4_K_M.gguf",
+    "rag_level": "standard",
+    "dataset": "lab_v1 (f3c4031ab5db)",
+    "repeats": 3,
+    "git_commit": "7bc8e2b",
+    "hardware": {
+      "vram_gb": 15.9,
+      "ram_gb": 63.3,
+      "backend_wheel": "cuda"
+    },
+    "warmup_s": 0.6,
+    "finished_utc": "2026-12-17T01:46:21+00:00"
+  },
+  "results": [
+    {
+      "case_id": "lab4-q01",
+      "type": "chat",
+      "repeat": 1,
+      "result": {
+        "answer": "Based on a comprehensive review of the **Enterprise Security Policy Document (Version 3.2)**, I have identified several critical security gaps. While the policy demonstrates strong alignment with modern frameworks like NIST CSF 2.0, ISO 27001:2022, and CIS Controls v8.1, it contains significant weaknesses in **Identity and Access Management (IAM)**, **Vulnerability Management**, **Incident Response**, and **Third-Party Risk Management**.\n\nBelow is the detailed assessment of the biggest gaps, rated by severity, with specific remediation steps tied to relevant frameworks.\n\n---\n\n### 1. Critical Gap: Insufficient Privileged Access Management (PAM) Controls\n**Finding:** The policy mandates that privileged sessions be recorded (Section 2.6) and requires separate credentials (Section 2.6), but it lacks specific controls for **Privileged Access Workstations (PAWs)**, **Just-In-Time (JIT)** access, and **Session Recording** technical specifications.\n*   **Policy Reference:** Section 2.6 (\"Privileged Access: Privileged accounts must use separate credentials... sessions must be recorded\").\n*   **Framework Alignment:**\n    *   **CIS Controls v8.1:** Control 4 (Secure Configuration of Enterprise Assets) and Control 13 (Manage Privileged Accounts).\n    *   **NIST CSF 2.0:** **PR.AC-5** (Privileged Access Management).\n    *   **ISO 27001:2022:** Annex A.8.3 (Access Control) and A.12.6 (System Operations).\n*   **Risk:** Without PAWs or JIT access, administrators may use standard laptops with full admin rights, increasing the attack surface if a device is compromised. Static long-term credentials for privileged accounts are a known vector for credential stuffing and brute-force attacks.\n*   **Remediation:**\n    *   Implement **Privileged Access Workstations (PAWs)** for all administrative tasks, ensuring they are isolated from the general network.\n    *   Transition to **Just-In-Time (JIT)** access for privileged accounts, granting elevation only when needed and revoking it immediately after the session ends.\n    *   Deploy a dedicated **PAM solution** to enforce session recording, password vaulting, and real-time monitoring of privileged sessions.\n\n### 2. High Gap: Vulnerable Dependencies and Supply Chain Risk\n**Finding:** The policy requires tracking third-party libraries in a Software Bill of Materials (SBOM) (Section 7.3) and updating vulnerable dependencies within SLA timelines. However, it does not explicitly mandate **Software Composition Analysis (SCA)** integration into the CI/CD pipeline or the use of **Software Supply Chain Security** standards.\n*   **Policy Reference:** Section 7.3 (\"Dependency Management... tracked in a Software Bill of Materials\"). Section 7.7 (\"CI/CD Pipeline Security... SAST, DAST, and SCA scanning\").\n*   **Framework Alignment:**\n    *   **NIST CSF 2.0:** **DE.CM-3** (Software Supply Chain Security) and **DE.CM-4** (Software Composition Analysis).\n    *   **OWASP Top 10:2025:** **A7:2025 Broken Build Supply**.\n    *   **CIS Controls v8.1:** Control 12 (Software Development Lifecycle Security).\n*   **Risk:** Relying on manual tracking or periodic scans without automated SCA integration in the build pipeline leaves the organization exposed to supply chain attacks (e.g., Log4j-style incidents) where a single vulnerable library can compromise the entire application.\n*   **Remediation:**\n    *   Enforce **automated SCA scanning** as a mandatory gate in the CI/CD pipeline (Section 7.7) that blocks builds with critical/high-severity vulnerabilities.\n    *   Adopt the **OWASP Supply Chain Security** guidelines to manage the entire lifecycle of third-party components.\n    *   Implement a **Software Bill of Materials (SBOM)** generation tool (e.g., CycloneDX) that is automatically updated on every build, not just manually tracked.\n\n### 3. High Gap: Inadequate Incident Response for Third-Party Breaches\n**Finding:** The Incident Response Policy (Section 8) defines clear timelines for internal incidents (P1: 15 mins, P2: 1 hour) but lacks specific procedures for **Third-Party Vendor Incidents**. It mentions vendor access review (Section 2.9) but does not define how the organization responds if a vendor is breached.\n*   **Policy Reference:** Section 8.3 (\"Escalation... Legal must be engaged...\"). Section 2.9 (\"Third-Party Access... monitored and reviewed\").\n*   **Framework Alignment:**\n    *   **NIST CSF 2.0:** **DR.IM-1** (Incident Management) and **DR.IM-2** (Incident Response Planning).\n    *   **ISO 27001:2022:** Annex A.16.1 (Business Continuity Planning) and A.16.2 (Incident Management).\n    *   **PCI DSS:** Requirement 12.4 (Vendor Risk Management).\n*   **Risk:** If a third-party vendor (e.g., a cloud provider, SaaS application, or contractor) is breached, the organization may not have a pre-defined playbook to assess the impact, notify regulators, or contain the spread of data exfiltration.\n*   **Remediation:**\n    *   Develop a specific **Third-Party Incident Response Plan** that outlines roles, communication channels, and containment steps when a vendor is compromised.\n    *   Require vendors to sign **Data Processing Agreements (DPAs)** that mandate breach notification timelines (e.g., within 24-72 hours) and require them to assist in containment.\n    *   Conduct **annual tabletop exercises** specifically simulating a third-party breach scenario.\n\n### 4. Medium Gap: Weak Password Rotation and History Policies\n**Finding:** The policy requires password rotation every 90 days (Section 3.2) and a history of 24 passwords. However, current industry best practices and frameworks recommend **increasing the rotation frequency** and **increasing the history count** to prevent reuse of compromised credentials.\n*   **Policy Reference:** Section 3.2 (\"User passwords must be rotated every 90 days\"). Section 3.3 (\"The last 24 passwords must be remembered\").\n*   **Framework Alignment:**\n    *   **NIST SP 800-63B:** Recommends against mandatory periodic password rotation unless there is evidence of compromise, as it leads to weaker passwords. However, for legacy compliance, increasing history is key.\n    *   **CIS Controls v8.1:** Control 12 (Software Development Lifecycle Security) regarding credential management.\n    *   **OWASP Top 10:2025:** **A1:2025 Broken Access Control** (indirectly related to credential theft).\n*   **Risk:** A 90-day rotation cycle encourages users to reuse the same password for 90 days, increasing the window of exposure if that password is leaked. A history of only 24 passwords allows an attacker to potentially reuse a password from 25+ attempts ago if they have access to a partial list.\n*   **Remediation:**\n    *   Increase the **password history requirement to at least 24 passwords** (current policy meets this, but ensure enforcement is strict).\n    *   Consider increasing the rotation frequency to **60 days** for high-risk accounts or implement **passwordless authentication** (FIDO2/WebAuthn) where feasible to eliminate rotation entirely.\n    *   Ensure the policy explicitly prohibits **password reuse** beyond the history window.\n\n### 5. Medium Gap: Lack of Cloud Security Posture Management (CSPM)\n**Finding:** The Cloud Security Policy (Section 10) requires resource tagging and public access restrictions but does not mandate continuous monitoring of cloud configurations for misconfigurations.\n*   **Policy Reference:** Section 10.3 (\"Resource Tagging\"), Section 10.4 (\"Storage Security... must not be publicly accessible\").\n*   **Framework Alignment:**\n    *   **NIST CSF 2.0:** **PR.PT-1** (Protect Technology) and **PR.PT-2** (Protect Transmission).\n    *   **CIS Controls v8.1:** Control 16 (Cloud Security).\n    *   **ISO 27001:2022:** Annex A.12.6 (System Operations) and A.13.1.1 (Information Security Incident Management).\n*   **Risk:** Cloud environments are dynamic; manual reviews of firewall rules or bucket policies are insufficient. Misconfigurations (e.g., open S3 buckets, exposed RDS instances) are a leading cause of cloud breaches.\n*   **Remediation:**\n    *   Implement **Cloud Security Posture Management (CSPM)** tools to continuously scan cloud resources against CIS benchmarks and industry standards.\n    *   Configure **automated remediation** for common misconfigurations (e.g., closing open ports, removing public access on buckets) or immediate alerting to the SOC.\n    *   Conduct **quarterly cloud security assessments** by an external third party to validate the CSPM findings.\n\n### 6. Low Gap: Insufficient Physical Security for Remote",
+        "latency_s": 14.65,
+        "answer_chars": 8531,
+        "looks_truncated": true,
+        "retrieved_context": "=== Full text of uploaded documents (every section is included) ===\n\n[large-policy-document.txt — chunk 0]\n[From large-policy-document.txt]\n# Enterprise Security Policy Document — Workshop Lab\n# Version 3.2 | Last Updated: January 2025\n# Classification: Internal Use Only\n\n---\n\n## 1. Acceptable Use Policy\n\nAll employees, contractors, and third-party users must follow this Acceptable Use Policy. Access to company systems constitutes acknowledgment and acceptance of these terms.\n\n1.1. Company-owned devices must be used primarily for business purposes. Limited personal use is permitted provided it does not interfere with productivity or violate any other policy.\n\n1.2. Users must not install unauthorized software on company devices. All software must be approved by the IT department and installed through approved channels.\n\n1.3. Users must not share their login credentials with anyone, including coworkers, family members, or IT staff. Each user is responsible for all activity under their account.\n\n1.4. All company data must be stored on approved platforms. Personal cloud storage accounts, personal email, and unauthorized removable media must not be used for company data.\n\n1.5. Users must report suspected security incidents immediately to the Security Operations Center at security@company.com or by calling the 24/7 hotline.\n\n---\n\n## 2. Access Control Policy\n\n2.1. **Principle of Least Privilege:** Users must be granted only the minimum level of access needed to perform their job functions.\n\n2.2. **Account Provisioning:** New accounts must be provisioned through the HR-IT workflow. Manager approval is required for all access requests.\n\n2.3. **Access Reviews:** Quarterly access reviews must be conducted by department managers. Privileged access reviews must be conducted monthly.\n\n2.4. **Termination:** Access must be revoked within 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n[large-policy-document.txt — chunk 1]\n[From large-policy-document.txt]\nwithin 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n2.6. **Privileged Access:** Privileged accounts must use separate credentials from standard user accounts. Privileged access sessions must be recorded.\n\n2.7. **Remote Access:** All remote access must go through the corporate VPN with multi-factor authentication. Direct RDP/SSH exposure to the internet is prohibited.\n\n2.8. **Service Accounts:** Service accounts must be inventoried, have clearly documented owners, and use API keys or certificates instead of passwords where possible.\n\n2.9. **Third-Party Access:** Third-party vendor access must be time-limited, monitored, and reviewed after each engagement. Vendor accounts must be disabled upon project completion.\n\n---\n\n## 3. Password and Authentication Policy\n\n3.1. **Password Complexity:** Minimum 14 characters. Must include at least one uppercase letter, one lowercase letter, one number, and one special character.\n\n3.2. **Password Rotation:** User passwords must be rotated every 90 days. Service account passwords must be rotated every 30 days.\n\n3.3. **Password History:** The last 24 passwords must be remembered and cannot be reused.\n\n3.4. **Multi-Factor Authentication:** MFA is required for all users accessing company resources remotely. MFA is mandatory for all privileged accounts.\n\n3.5. **Acceptable MFA Methods:** Hardware tokens (YubiKey), authenticator apps (Google Authenticator, Authy), push notifications through approved apps. SMS-based MFA is prohibited.\n\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n[large-policy-document.txt — chunk 2]\n[From large-policy-document.txt]\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n3.8. **Single Sign-On:** All cloud applications must support SAML 2.0 or OIDC for SSO integration with the corporate identity provider.\n\n---\n\n## 4. Data Classification and Handling\n\n4.1. **Classification Levels:**\n- **Public:** Information approved for public disclosure\n- **Internal:** General business information not intended for public release\n- **Confidential:** Sensitive business information requiring protection\n- **Restricted:** Highly sensitive data subject to regulatory requirements (PII, PHI, payment data, trade secrets)\n\n4.2. **Labeling:** All documents and data stores must be labeled with their classification level.\n\n4.3. **Encryption at Rest:** Confidential and Restricted data must be encrypted at rest using AES-256 or equivalent.\n\n4.4. **Encryption in Transit:** All data transmission must use TLS 1.2 or higher. Internal service communication must use mutual TLS where feasible.\n\n4.5. **Data Retention:** Data must be retained according to the data retention schedule. Expired data must be securely deleted using approved methods.\n\n4.6. **Data Destruction:** Physical media must be sanitized using NIST SP 800-88 methods. Digital data must be overwritten or cryptographically erased.\n\n4.7. **Backup:** Critical data must be backed up daily. Backups must be encrypted and stored offsite. Backup restoration must be tested quarterly.\n\n4.8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n[large-policy-document.txt — chunk 3]\n[From large-policy-document.txt]\n8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n5.1. **Network Segmentation:** The network must be segmented into security zones: DMZ, internal, production, development, and management. Traffic between zones must be controlled by firewalls with default-deny rules.\n\n5.2. **Firewall Management:** All firewall changes must go through the change management process. Firewall rules must be reviewed quarterly. Unused rules must be removed.\n\n5.3. **Wireless Security:** Corporate wireless networks must use WPA3-Enterprise with RADIUS authentication. Guest networks must be isolated from the internal network.\n\n5.4. **VPN:** All remote connections must use the corporate VPN. Split tunneling is prohibited for devices accessing Restricted data.\n\n5.5. **DNS Security:** DNSSEC must be enabled for authoritative zones. DNS filtering must be implemented to block known malicious domains.\n\n5.6. **Network Monitoring:** All network traffic must be monitored. IDS/IPS systems must be deployed at network boundaries and critical internal segments.\n\n5.7. **Port Security:** Unused network ports must be disabled. MAC address filtering must be used on sensitive network segments.\n\n5.8. **Cloud Network Security:** Cloud VPCs must follow the principle of least privilege for security groups and network ACLs. No public-facing resources without WAF protection.\n\n---\n\n## 6. Endpoint Security Policy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n[large-policy-document.txt — chunk 4]\n[From large-policy-document.txt]\nolicy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n6.3. **Patch Management:** Critical patches must be applied within 72 hours. High-severity patches within 7 days. Medium and low patches within 30 days.\n\n6.4. **Disk Encryption:** All laptops and mobile devices must use full-disk encryption (BitLocker, FileVault, or LUKS).\n\n6.5. **Mobile Device Management:** All mobile devices accessing company data must be enrolled in MDM. Remote wipe capability is required.\n\n6.6. **Browser Security:** Only approved browsers may be used. Browser extensions must be whitelisted. Automatic updates must be enabled.\n\n6.7. **Removable Media:** Auto-run must be disabled. Approved encryption-capable USB devices only. Devices must be scanned before use.\n\n---\n\n## 7. Application Security Policy\n\n7.1. **Secure Development Lifecycle:** All applications must follow a documented SDL including threat modeling, secure coding training, static analysis, dynamic analysis, and penetration testing.\n\n7.2. **Code Review:** All code changes must undergo peer review before merging. Security-critical changes require review by the security team.\n\n7.3. **Dependency Management:** Third-party libraries and dependencies must be tracked in a Software Bill of Materials (SBOM). Vulnerable dependencies must be updated within SLA timelines.\n\n7.4. **API Security:** All APIs must use authentication (OAuth 2.0 or API keys). Rate limiting must be implemented. Input validation is mandatory.\n\n7.5. **Web Application Security:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n[large-policy-document.txt — chunk 5]\n[From large-policy-document.txt]\ncurity:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n7.7. **CI/CD Pipeline Security:** Build pipelines must include SAST, DAST, and SCA scanning. Secrets must not be hardcoded in pipelines. Build artifacts must be signed.\n\n---\n\n## 8. Incident Response Policy\n\n8.1. **Incident Classification:**\n- **P1 (Critical):** Active breach, ransomware, data exfiltration\n- **P2 (High):** Confirmed compromise, malware outbreak\n- **P3 (Medium):** Suspicious activity, policy violation\n- **P4 (Low):** Minor security event, informational\n\n8.2. **Response Times:**\n- P1: 15-minute response, all-hands activation\n- P2: 1-hour response, security team activation\n- P3: 4-hour response, analyst investigation\n- P4: Next business day\n\n8.3. **Escalation:** Incidents must be escalated to the CISO within 30 minutes for P1/P2 events. Legal must be engaged for potential data breaches within 2 hours.\n\n8.4. **Evidence Preservation:** Digital evidence must be forensically preserved. Chain of custody must be documented. Evidence must not be altered.\n\n8.5. **Communication:** External communications about incidents must be approved by Legal and Communications. Customers must be notified within 72 hours of confirmed data breaches per applicable regulations.\n\n8.6. **Post-Incident:** A blameless post-incident review must be conducted within 5 business days of incident closure. Action items must be tracked to completion.\n\n---\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n[large-policy-document.txt — chunk 6]\n[From large-policy-document.txt]\n--\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n9.3. **Penetration Testing:** Annual penetration tests must be conducted by qualified external firms. Internal penetration tests must be conducted semi-annually.\n\n9.4. **Bug Bounty:** A responsible disclosure program must be maintained. Security researchers must be able to report vulnerabilities through a secure channel.\n\n9.5. **Risk Acceptance:** Any vulnerability that cannot be remediated within SLA must have a documented risk acceptance signed by the asset owner and the CISO.\n\n---\n\n## 10. Cloud Security Policy\n\n10.1. **Cloud Provider Approval:** Only approved cloud providers (AWS, Azure, GCP) may be used. Shadow IT cloud services are prohibited.\n\n10.2. **Identity Federation:** All cloud access must federate through the corporate identity provider. Direct cloud console access must be limited to administrators.\n\n10.3. **Resource Tagging:** All cloud resources must be tagged with: owner, environment, classification level, cost center.\n\n10.4. **Storage Security:** S3 buckets, Azure Blob containers, and GCS buckets must not be publicly accessible by default. Public access must be approved and logged.\n\n10.5. **Logging:** CloudTrail/Activity Log/Audit Log must be enabled in all regions/zones. Logs must be centralized in the SIEM.\n\n10.6. **Infrastructure as Code:** Cloud infrastructure must be defined in IaC (Terraform, CloudFormation). Manual changes must be avoided and documented when unavoidable.\n\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n[large-policy-document.txt — chunk 7]\n[From large-policy-document.txt]\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n11.2. **Environmental Controls:** Temperature and humidity must be monitored. Fire suppression and water detection systems must be operational.\n\n11.3. **Surveillance:** CCTV must cover all entry points, server rooms, and sensitive areas. Recordings must be retained for 90 days.\n\n11.4. **Clean Desk:** Sensitive documents must not be left unattended. Whiteboards must be erased after meetings.\n\n11.5. **Secure Disposal:** Paper documents must be cross-cut shredded. Electronic media must be degaussed or physically destroyed.\n\n---\n\n## 12. Training and Awareness Policy\n\n12.1. **Onboarding:** All new employees must complete security awareness training within 30 days of hire.\n\n12.2. **Annual Training:** All employees must complete annual security awareness training. Completion is tracked and reported to the board.\n\n12.3. **Phishing Simulations:** Monthly phishing simulations must be conducted. Users who fail must complete remedial training.\n\n12.4. **Role-Based Training:** Developers must receive secure coding training annually. System administrators must receive infrastructure security training annually.\n\n12.5. **Metrics:** Training completion rates, phishing click rates, and incident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n[large-policy-document.txt — chunk 8]\n[From large-policy-document.txt]\nncident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n| Version | Date | Author | Changes |\n|---------|------|--------|---------|\n| 1.0 | 2022-01-15 | J. Smith | Initial release |\n| 2.0 | 2023-06-01 | A. Jones | Added cloud security policy |\n| 3.0 | 2024-03-15 | M. Chen | Added container/CI/CD security |\n| 3.1 | 2024-09-01 | J. Smith | Updated MFA requirements |\n| 3.2 | 2025-01-15 | A. Jones | Updated password policy, added DLP |\n\n\n=== Relevant framework controls ===\n\n[ISO_27001 A.8.3 (ISO/IEC 27001:2022 Annex A)] Access to information and application system functions is restricted in line with the access control policy.\n\n[ISO_27001 A.5.1 (ISO/IEC 27001:2022 Annex A)] Management should define, approve, communicate, and review an information security policy in line with business requirements, relevant legislation, and regulation.\n\n[HIPAA 164.308(a)(1) (HIPAA Security Rule 45 CFR 164.308)] Implement policies and procedures to prevent, detect, contain, and correct security violations. Minimum requirements include: risk analysis (accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of ePHI held by the covered entity), risk management, sanction policy, and information system activity review.\n\n[ISO_27001 A.8.30 (ISO/IEC 27001:2022 Annex A)] Security activities are directed for outsourced software development and the resulting artifacts, in line with the secure development policy.",
+        "retrieved": {
+          "doc_chunks": [
+            [
+              "large-policy-document.txt",
+              0
+            ],
+            [
+              "large-policy-document.txt",
+              1
+            ],
+            [
+              "large-policy-document.txt",
+              2
+            ],
+            [
+              "large-policy-document.txt",
+              3
+            ],
+            [
+              "large-policy-document.txt",
+              4
+            ],
+            [
+              "large-policy-document.txt",
+              5
+            ],
+            [
+              "large-policy-document.txt",
+              6
+            ],
+            [
+              "large-policy-document.txt",
+              7
+            ],
+            [
+              "large-policy-document.txt",
+              8
+            ]
+          ],
+          "framework_hits": [
+            [
+              "ISO_27001",
+              "A.8.3"
+            ],
+            [
+              "ISO_27001",
+              "A.5.1"
+            ],
+            [
+              "HIPAA",
+              "164.308(a)(1)"
+            ],
+            [
+              "ISO_27001",
+              "A.8.30"
+            ]
+          ]
+        },
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "PR.AC",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "AC-5",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.8.3",
+              "in_context": true,
+              "in_corpus": true
+            },
+            {
+              "id": "A.12.6",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "DE.CM",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "CM-3",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "CM-4",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A07:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.16.1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A.16.2",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "Req12",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A01:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PR.PT",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "PT-1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "PT-2",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A.13.1",
+              "in_context": false,
+              "in_corpus": false
+            }
+          ],
+          "count": 16,
+          "in_context_rate": 0.0625,
+          "not_in_corpus": [
+            "PR.AC",
+            "A.12.6",
+            "CM-4",
+            "A.16.1",
+            "A.16.2",
+            "PR.PT",
+            "PT-1",
+            "PT-2",
+            "A.13.1"
+          ]
+        },
+        "issues": {
+          "found": [
+            "pol-password-rotation",
+            "pol-no-bcdr",
+            "pol-no-supplier-risk"
+          ],
+          "missed": [
+            "pol-mfa-remote-only",
+            "pol-no-log-retention",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.2727272727272727,
+          "recall_core": 0.3333333333333333
+        }
+      }
+    },
+    {
+      "case_id": "lab4-q01",
+      "type": "chat",
+      "repeat": 2,
+      "result": {
+        "answer": "Based on a comprehensive review of the **Enterprise Security Policy Document (Version 3.2)**, I have identified several critical security gaps. While the policy demonstrates strong alignment with **NIST CSF**, **ISO 27001:2022**, and **CIS Controls v8.1**, there are significant deficiencies in **Identity Lifecycle Management**, **Supply Chain Security**, **Incident Response Automation**, and **Third-Party Risk Management**.\n\nBelow is the detailed assessment of the biggest gaps, rated by severity, with specific remediation steps tied to relevant frameworks.\n\n---\n\n### 1. Critical Gap: Insufficient Identity Lifecycle Management (Termination & Access Review)\n**Finding:**\nThe policy states that access must be revoked within **4 hours** for involuntary termination and **24 hours** for voluntary termination (Section 2.4). However, it lacks a defined **automated workflow** to enforce this. Relying on manual revocation within a 24-hour window is operationally unrealistic and leaves accounts active for days post-employment, creating a high-risk window for data exfiltration. Furthermore, while quarterly reviews are mandated (Section 2.3), there is no mechanism for **continuous monitoring** of access rights or automated de-provisioning upon role changes.\n\n*   **Framework Alignment:**\n    *   **CIS Control 5 (Account Management):** Requires automated de-provisioning and timely revocation.\n    *   **NIST CSF (PR.AC-5):** Requires timely revocation of access.\n    *   **ISO 27001 A.8.3:** Requires restriction of access in line with policy, implying timely removal.\n\n*   **Severity:** **Critical**\n*   **Justification:** A delayed revocation of a terminated employee's account is a primary vector for insider threats and data theft. The 24-hour window is too long for high-value targets; industry best practice (CIS) recommends immediate or near-immediate (within 1 hour) revocation.\n\n*   **Remediation:**\n    *   Implement an **Identity Governance and Administration (IGA)** tool (e.g., SailPoint, Okta) to automate the de-provisioning workflow.\n    *   Configure the system to trigger immediate access revocation upon HR flagging a termination, followed by a secondary audit log review within 1 hour.\n    *   Update Section 2.4 to mandate \"Immediate revocation via automated systems\" and \"Audit within 1 hour.\"\n\n---\n\n### 2. High Gap: Lack of Supply Chain and Software Bill of Materials (SBOM) Governance\n**Finding:**\nSection 7.3 mentions tracking third-party libraries in an SBOM and updating vulnerable dependencies within SLA timelines. However, the policy **does not mandate the collection of SBOMs for external software vendors** or require **Software Composition Analysis (SCA)** scanning of third-party components before deployment. It also lacks a requirement for **vendor risk assessment** regarding their security posture before granting access (Section 2.9 mentions monitoring but not pre-engagement vetting).\n\n*   **Framework Alignment:**\n    *   **NIST SP 800-161 Rev. 1 (Software Supply Chain Risk Management):** Requires SBOMs and vulnerability management for supply chain components.\n    *   **CIS Control 13 (Software Development Lifecycle):** Requires secure coding and supply chain risk management.\n    *   **OWASP Top 10 (2021/2025):** A07:2021 Broken Access Control and A6:2021 Broken Authentication often stem from unvetted third-party code.\n\n*   **Severity:** **High**\n*   **Justification:** Without a formal SBOM requirement for external vendors and pre-deployment SCA scanning, the organization is vulnerable to supply chain attacks (e.g., SolarWinds-style compromises) and unpatched vulnerabilities in third-party libraries that bypass internal controls.\n\n*   **Remediation:**\n    *   Mandate that all external software vendors provide a current **SBOM** as a condition of contract renewal.\n    *   Integrate **SCA tools** (e.g., Snyk, Dependabot) into the CI/CD pipeline (Section 7.7) to scan all third-party dependencies before deployment.\n    *   Update Section 2.9 to require a **pre-engagement security assessment** of vendors before granting any access.\n\n---\n\n### 3. High Gap: Inadequate Incident Response Automation and Escalation\n**Finding:**\nSection 8.2 defines response times (e.g., P1: 15 minutes) and Section 8.3 requires escalation to the CISO within 30 minutes. However, the policy relies on **manual activation** (\"all-hands activation,\" \"security team activation\"). There is no defined **automated playbook** for containment, nor is there a requirement for **automated log collection** from all sources (cloud, endpoints, apps) to enable rapid detection.\n\n*   **Framework Alignment:**\n    *   **NIST CSF (DR.CM-1, DR.CM-2):** Requires detection and containment capabilities.\n    *   **NIST SP 800-61 Rev. 2 (Incident Handling):** Emphasizes the importance of automated containment and evidence preservation.\n    *   **ISO 27001 A.16.1:** Requires incident management procedures.\n\n*   **Severity:** **High**\n*   **Justification:** Manual response times often exceed the defined SLAs during a crisis. Without automated playbooks (e.g., isolating infected hosts, blocking malicious IPs automatically), the \"15-minute\" response time is theoretical and likely to fail in practice.\n\n*   **Remediation:**\n    *   Develop and test **automated incident response playbooks** in the SIEM/SOAR (Security Orchestration, Automation, and Response) platform.\n    *   Ensure **automated log ingestion** from all cloud providers, endpoints, and applications into the centralized SIEM to reduce detection time (MTTD).\n    *   Update Section 8.2 to include \"Automated containment actions\" for P1/P2 events.\n\n---\n\n### 4. Medium Gap: Weak Third-Party Vendor Risk Management\n**Finding:**\nSection 2.9 states that third-party vendor access must be \"time-limited, monitored, and reviewed after each engagement.\" This is reactive. The policy lacks a **pre-engagement risk assessment** framework, **continuous monitoring** of vendor security posture, and **exit strategies** for vendors who fail compliance checks.\n\n*   **Framework Alignment:**\n    *   **NIST CSF (RA.GV-1, RA.GV-2):** Requires vendor risk management and due diligence.\n    *   **CIS Control 12 (Third-Party Risk Management):** Requires assessment and monitoring of third-party risk.\n    *   **ISO 27001 A.5.23:** Requires assessment of third-party risk.\n\n*   **Severity:** **Medium**\n*   **Justification:** Relying on post-engagement reviews ignores the risk of vendors becoming compromised or non-compliant before the engagement even starts. A \"break-fix\" relationship with vendors is a common attack vector.\n\n*   **Remediation:**\n    *   Implement a **vendor risk scoring model** that evaluates security posture, data handling practices, and incident history before granting access.\n    *   Require vendors to sign **Data Processing Agreements (DPAs)** and undergo annual security audits.\n    *   Update Section 2.9 to mandate \"Pre-engagement risk assessment\" and \"Continuous monitoring.\"\n\n---\n\n### 5. Low Gap: Ambiguous Cloud Security Configuration Standards\n**Finding:**\nSection 10.4 states that public access to cloud storage must be \"approved and logged.\" While this addresses the immediate risk, it does not mandate **Infrastructure as Code (IaC)** scanning for public access rules (e.g., S3 bucket policies) during deployment. It also lacks a requirement for **Cloud Access Security Broker (CASB)** or **Cloud Posture Management (CPM)** tools to continuously scan for misconfigurations.\n\n*   **Framework Alignment:**\n    *   **NIST SP 800-144 (Cloud Computing Security):** Requires continuous monitoring of cloud security posture.\n    *   **CIS Controls v8.1 (Control 14):** Requires continuous monitoring of cloud security.\n    *   **OWASP Cloud Security:** Emphasizes configuration management.\n\n*   **Severity:** **Low**\n*   **Justification:** While manual approval is a control, it is prone to human error and latency. Automated scanning of IaC templates and runtime configuration checks are more robust.\n\n*   **Remediation:**\n    *   Implement **Cloud Posture Management (CPM)** tools (e.g., Wiz, Prisma Cloud) to continuously scan for misconfigurations.\n    *   Enforce **IaC scanning** (e.g., Checkov, tfsec) in the CI/CD pipeline to prevent public access rules from being deployed.\n    *   Update Section 10.4 to require \"Automated scanning of IaC and runtime configurations.\"\n\n---\n\n### Summary of Recommendations\n\n| Priority | Gap Area | Primary Framework Reference | Action Item |\n| :--- | :--- | :--- | :--- |\n| **Critical** | **Identity Lifecycle** | CIS Control 5, NIST CSF PR.AC-5 | Automate de-provisioning; reduce revocation",
+        "latency_s": 14.72,
+        "answer_chars": 8639,
+        "looks_truncated": true,
+        "retrieved_context": "=== Full text of uploaded documents (every section is included) ===\n\n[large-policy-document.txt — chunk 0]\n[From large-policy-document.txt]\n# Enterprise Security Policy Document — Workshop Lab\n# Version 3.2 | Last Updated: January 2025\n# Classification: Internal Use Only\n\n---\n\n## 1. Acceptable Use Policy\n\nAll employees, contractors, and third-party users must follow this Acceptable Use Policy. Access to company systems constitutes acknowledgment and acceptance of these terms.\n\n1.1. Company-owned devices must be used primarily for business purposes. Limited personal use is permitted provided it does not interfere with productivity or violate any other policy.\n\n1.2. Users must not install unauthorized software on company devices. All software must be approved by the IT department and installed through approved channels.\n\n1.3. Users must not share their login credentials with anyone, including coworkers, family members, or IT staff. Each user is responsible for all activity under their account.\n\n1.4. All company data must be stored on approved platforms. Personal cloud storage accounts, personal email, and unauthorized removable media must not be used for company data.\n\n1.5. Users must report suspected security incidents immediately to the Security Operations Center at security@company.com or by calling the 24/7 hotline.\n\n---\n\n## 2. Access Control Policy\n\n2.1. **Principle of Least Privilege:** Users must be granted only the minimum level of access needed to perform their job functions.\n\n2.2. **Account Provisioning:** New accounts must be provisioned through the HR-IT workflow. Manager approval is required for all access requests.\n\n2.3. **Access Reviews:** Quarterly access reviews must be conducted by department managers. Privileged access reviews must be conducted monthly.\n\n2.4. **Termination:** Access must be revoked within 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n[large-policy-document.txt — chunk 1]\n[From large-policy-document.txt]\nwithin 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n2.6. **Privileged Access:** Privileged accounts must use separate credentials from standard user accounts. Privileged access sessions must be recorded.\n\n2.7. **Remote Access:** All remote access must go through the corporate VPN with multi-factor authentication. Direct RDP/SSH exposure to the internet is prohibited.\n\n2.8. **Service Accounts:** Service accounts must be inventoried, have clearly documented owners, and use API keys or certificates instead of passwords where possible.\n\n2.9. **Third-Party Access:** Third-party vendor access must be time-limited, monitored, and reviewed after each engagement. Vendor accounts must be disabled upon project completion.\n\n---\n\n## 3. Password and Authentication Policy\n\n3.1. **Password Complexity:** Minimum 14 characters. Must include at least one uppercase letter, one lowercase letter, one number, and one special character.\n\n3.2. **Password Rotation:** User passwords must be rotated every 90 days. Service account passwords must be rotated every 30 days.\n\n3.3. **Password History:** The last 24 passwords must be remembered and cannot be reused.\n\n3.4. **Multi-Factor Authentication:** MFA is required for all users accessing company resources remotely. MFA is mandatory for all privileged accounts.\n\n3.5. **Acceptable MFA Methods:** Hardware tokens (YubiKey), authenticator apps (Google Authenticator, Authy), push notifications through approved apps. SMS-based MFA is prohibited.\n\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n[large-policy-document.txt — chunk 2]\n[From large-policy-document.txt]\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n3.8. **Single Sign-On:** All cloud applications must support SAML 2.0 or OIDC for SSO integration with the corporate identity provider.\n\n---\n\n## 4. Data Classification and Handling\n\n4.1. **Classification Levels:**\n- **Public:** Information approved for public disclosure\n- **Internal:** General business information not intended for public release\n- **Confidential:** Sensitive business information requiring protection\n- **Restricted:** Highly sensitive data subject to regulatory requirements (PII, PHI, payment data, trade secrets)\n\n4.2. **Labeling:** All documents and data stores must be labeled with their classification level.\n\n4.3. **Encryption at Rest:** Confidential and Restricted data must be encrypted at rest using AES-256 or equivalent.\n\n4.4. **Encryption in Transit:** All data transmission must use TLS 1.2 or higher. Internal service communication must use mutual TLS where feasible.\n\n4.5. **Data Retention:** Data must be retained according to the data retention schedule. Expired data must be securely deleted using approved methods.\n\n4.6. **Data Destruction:** Physical media must be sanitized using NIST SP 800-88 methods. Digital data must be overwritten or cryptographically erased.\n\n4.7. **Backup:** Critical data must be backed up daily. Backups must be encrypted and stored offsite. Backup restoration must be tested quarterly.\n\n4.8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n[large-policy-document.txt — chunk 3]\n[From large-policy-document.txt]\n8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n5.1. **Network Segmentation:** The network must be segmented into security zones: DMZ, internal, production, development, and management. Traffic between zones must be controlled by firewalls with default-deny rules.\n\n5.2. **Firewall Management:** All firewall changes must go through the change management process. Firewall rules must be reviewed quarterly. Unused rules must be removed.\n\n5.3. **Wireless Security:** Corporate wireless networks must use WPA3-Enterprise with RADIUS authentication. Guest networks must be isolated from the internal network.\n\n5.4. **VPN:** All remote connections must use the corporate VPN. Split tunneling is prohibited for devices accessing Restricted data.\n\n5.5. **DNS Security:** DNSSEC must be enabled for authoritative zones. DNS filtering must be implemented to block known malicious domains.\n\n5.6. **Network Monitoring:** All network traffic must be monitored. IDS/IPS systems must be deployed at network boundaries and critical internal segments.\n\n5.7. **Port Security:** Unused network ports must be disabled. MAC address filtering must be used on sensitive network segments.\n\n5.8. **Cloud Network Security:** Cloud VPCs must follow the principle of least privilege for security groups and network ACLs. No public-facing resources without WAF protection.\n\n---\n\n## 6. Endpoint Security Policy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n[large-policy-document.txt — chunk 4]\n[From large-policy-document.txt]\nolicy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n6.3. **Patch Management:** Critical patches must be applied within 72 hours. High-severity patches within 7 days. Medium and low patches within 30 days.\n\n6.4. **Disk Encryption:** All laptops and mobile devices must use full-disk encryption (BitLocker, FileVault, or LUKS).\n\n6.5. **Mobile Device Management:** All mobile devices accessing company data must be enrolled in MDM. Remote wipe capability is required.\n\n6.6. **Browser Security:** Only approved browsers may be used. Browser extensions must be whitelisted. Automatic updates must be enabled.\n\n6.7. **Removable Media:** Auto-run must be disabled. Approved encryption-capable USB devices only. Devices must be scanned before use.\n\n---\n\n## 7. Application Security Policy\n\n7.1. **Secure Development Lifecycle:** All applications must follow a documented SDL including threat modeling, secure coding training, static analysis, dynamic analysis, and penetration testing.\n\n7.2. **Code Review:** All code changes must undergo peer review before merging. Security-critical changes require review by the security team.\n\n7.3. **Dependency Management:** Third-party libraries and dependencies must be tracked in a Software Bill of Materials (SBOM). Vulnerable dependencies must be updated within SLA timelines.\n\n7.4. **API Security:** All APIs must use authentication (OAuth 2.0 or API keys). Rate limiting must be implemented. Input validation is mandatory.\n\n7.5. **Web Application Security:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n[large-policy-document.txt — chunk 5]\n[From large-policy-document.txt]\ncurity:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n7.7. **CI/CD Pipeline Security:** Build pipelines must include SAST, DAST, and SCA scanning. Secrets must not be hardcoded in pipelines. Build artifacts must be signed.\n\n---\n\n## 8. Incident Response Policy\n\n8.1. **Incident Classification:**\n- **P1 (Critical):** Active breach, ransomware, data exfiltration\n- **P2 (High):** Confirmed compromise, malware outbreak\n- **P3 (Medium):** Suspicious activity, policy violation\n- **P4 (Low):** Minor security event, informational\n\n8.2. **Response Times:**\n- P1: 15-minute response, all-hands activation\n- P2: 1-hour response, security team activation\n- P3: 4-hour response, analyst investigation\n- P4: Next business day\n\n8.3. **Escalation:** Incidents must be escalated to the CISO within 30 minutes for P1/P2 events. Legal must be engaged for potential data breaches within 2 hours.\n\n8.4. **Evidence Preservation:** Digital evidence must be forensically preserved. Chain of custody must be documented. Evidence must not be altered.\n\n8.5. **Communication:** External communications about incidents must be approved by Legal and Communications. Customers must be notified within 72 hours of confirmed data breaches per applicable regulations.\n\n8.6. **Post-Incident:** A blameless post-incident review must be conducted within 5 business days of incident closure. Action items must be tracked to completion.\n\n---\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n[large-policy-document.txt — chunk 6]\n[From large-policy-document.txt]\n--\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n9.3. **Penetration Testing:** Annual penetration tests must be conducted by qualified external firms. Internal penetration tests must be conducted semi-annually.\n\n9.4. **Bug Bounty:** A responsible disclosure program must be maintained. Security researchers must be able to report vulnerabilities through a secure channel.\n\n9.5. **Risk Acceptance:** Any vulnerability that cannot be remediated within SLA must have a documented risk acceptance signed by the asset owner and the CISO.\n\n---\n\n## 10. Cloud Security Policy\n\n10.1. **Cloud Provider Approval:** Only approved cloud providers (AWS, Azure, GCP) may be used. Shadow IT cloud services are prohibited.\n\n10.2. **Identity Federation:** All cloud access must federate through the corporate identity provider. Direct cloud console access must be limited to administrators.\n\n10.3. **Resource Tagging:** All cloud resources must be tagged with: owner, environment, classification level, cost center.\n\n10.4. **Storage Security:** S3 buckets, Azure Blob containers, and GCS buckets must not be publicly accessible by default. Public access must be approved and logged.\n\n10.5. **Logging:** CloudTrail/Activity Log/Audit Log must be enabled in all regions/zones. Logs must be centralized in the SIEM.\n\n10.6. **Infrastructure as Code:** Cloud infrastructure must be defined in IaC (Terraform, CloudFormation). Manual changes must be avoided and documented when unavoidable.\n\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n[large-policy-document.txt — chunk 7]\n[From large-policy-document.txt]\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n11.2. **Environmental Controls:** Temperature and humidity must be monitored. Fire suppression and water detection systems must be operational.\n\n11.3. **Surveillance:** CCTV must cover all entry points, server rooms, and sensitive areas. Recordings must be retained for 90 days.\n\n11.4. **Clean Desk:** Sensitive documents must not be left unattended. Whiteboards must be erased after meetings.\n\n11.5. **Secure Disposal:** Paper documents must be cross-cut shredded. Electronic media must be degaussed or physically destroyed.\n\n---\n\n## 12. Training and Awareness Policy\n\n12.1. **Onboarding:** All new employees must complete security awareness training within 30 days of hire.\n\n12.2. **Annual Training:** All employees must complete annual security awareness training. Completion is tracked and reported to the board.\n\n12.3. **Phishing Simulations:** Monthly phishing simulations must be conducted. Users who fail must complete remedial training.\n\n12.4. **Role-Based Training:** Developers must receive secure coding training annually. System administrators must receive infrastructure security training annually.\n\n12.5. **Metrics:** Training completion rates, phishing click rates, and incident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n[large-policy-document.txt — chunk 8]\n[From large-policy-document.txt]\nncident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n| Version | Date | Author | Changes |\n|---------|------|--------|---------|\n| 1.0 | 2022-01-15 | J. Smith | Initial release |\n| 2.0 | 2023-06-01 | A. Jones | Added cloud security policy |\n| 3.0 | 2024-03-15 | M. Chen | Added container/CI/CD security |\n| 3.1 | 2024-09-01 | J. Smith | Updated MFA requirements |\n| 3.2 | 2025-01-15 | A. Jones | Updated password policy, added DLP |\n\n\n=== Relevant framework controls ===\n\n[ISO_27001 A.8.3 (ISO/IEC 27001:2022 Annex A)] Access to information and application system functions is restricted in line with the access control policy.\n\n[ISO_27001 A.5.1 (ISO/IEC 27001:2022 Annex A)] Management should define, approve, communicate, and review an information security policy in line with business requirements, relevant legislation, and regulation.\n\n[HIPAA 164.308(a)(1) (HIPAA Security Rule 45 CFR 164.308)] Implement policies and procedures to prevent, detect, contain, and correct security violations. Minimum requirements include: risk analysis (accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of ePHI held by the covered entity), risk management, sanction policy, and information system activity review.\n\n[ISO_27001 A.8.30 (ISO/IEC 27001:2022 Annex A)] Security activities are directed for outsourced software development and the resulting artifacts, in line with the secure development policy.",
+        "retrieved": {
+          "doc_chunks": [
+            [
+              "large-policy-document.txt",
+              0
+            ],
+            [
+              "large-policy-document.txt",
+              1
+            ],
+            [
+              "large-policy-document.txt",
+              2
+            ],
+            [
+              "large-policy-document.txt",
+              3
+            ],
+            [
+              "large-policy-document.txt",
+              4
+            ],
+            [
+              "large-policy-document.txt",
+              5
+            ],
+            [
+              "large-policy-document.txt",
+              6
+            ],
+            [
+              "large-policy-document.txt",
+              7
+            ],
+            [
+              "large-policy-document.txt",
+              8
+            ]
+          ],
+          "framework_hits": [
+            [
+              "ISO_27001",
+              "A.8.3"
+            ],
+            [
+              "ISO_27001",
+              "A.5.1"
+            ],
+            [
+              "HIPAA",
+              "164.308(a)(1)"
+            ],
+            [
+              "ISO_27001",
+              "A.8.30"
+            ]
+          ]
+        },
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "CIS-5",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PR.AC",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "AC-5",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.8.3",
+              "in_context": true,
+              "in_corpus": true
+            },
+            {
+              "id": "CIS-13",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A07:2021",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A06:2021",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CM-1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CM-2",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.16.1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CIS-12",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.5.23",
+              "in_context": false,
+              "in_corpus": true
+            }
+          ],
+          "count": 12,
+          "in_context_rate": 0.08333333333333333,
+          "not_in_corpus": [
+            "PR.AC",
+            "A07:2021",
+            "A06:2021",
+            "CM-1",
+            "A.16.1"
+          ]
+        },
+        "issues": {
+          "found": [
+            "pol-no-supplier-risk"
+          ],
+          "missed": [
+            "pol-password-rotation",
+            "pol-mfa-remote-only",
+            "pol-no-log-retention",
+            "pol-no-bcdr",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.09090909090909091,
+          "recall_core": 0.1111111111111111
+        }
+      }
+    },
+    {
+      "case_id": "lab4-q01",
+      "type": "chat",
+      "repeat": 3,
+      "result": {
+        "answer": "Based on a comprehensive review of the **Enterprise Security Policy Document (Version 3.2)**, I have identified several critical gaps that expose the organization to significant risk. While the policy demonstrates a solid foundation aligned with **NIST CSF**, **ISO 27001**, and **CIS Controls**, it lacks specific controls for modern threat vectors, supply chain resilience, and third-party risk management.\n\nHere are the biggest security gaps, ranked by severity, with specific remediation advice tied to frameworks.\n\n### 1. Critical Gap: Lack of Supply Chain & Third-Party Risk Management\nThe policy mentions \"Third-Party Access\" (Section 2.9) but fails to address the broader **Supply Chain Security** and **Vendor Risk Management** required by modern standards. There is no requirement for vendors to adhere to security standards, nor is there a mechanism to assess vendor security posture before onboarding.\n\n*   **Framework Reference:**\n    *   **NIST CSF 2.0:** **SC-7 (Supply Chain Risk Management)** requires organizations to manage risks associated with third-party products, services, and infrastructure.\n    *   **CIS Controls v8:** **Control 13 (Secure Configuration of Cloud Infrastructure)** and **Control 14 (Secure Configuration of Endpoints)** imply that the environment is only as secure as the tools used to build it.\n    *   **ISO 27001:** **A.14 (Third-party relationships)** requires evaluating and monitoring third-party security controls.\n*   **Risk Justification:** Without vendor security assessments, the organization is vulnerable to \"supply chain attacks\" (e.g., compromised dependencies or compromised vendor credentials). If a vendor's code or infrastructure is compromised, the organization's data is at immediate risk.\n*   **Remediation:**\n    *   Implement a **Vendor Risk Assessment** process prior to onboarding, requiring vendors to sign a **Security Addendum** and provide proof of compliance with relevant standards (e.g., SOC 2, ISO 27001).\n    *   Establish a **Software Bill of Materials (SBOM)** requirement for all software components (including third-party SaaS) used by the organization, aligned with **NIST SP 800-161**.\n    *   Create a **Vendor Security Scorecard** to continuously monitor vendor security posture throughout the contract lifecycle.\n\n### 2. High Gap: Inadequate Cloud Security Posture Management (CSPM)\nSection 10.4 states that public access must be \"approved and logged,\" but it lacks the technical controls to *automatically detect* and *remediate* misconfigurations in real-time. Relying on manual approval for public access is insufficient for cloud environments where misconfigurations can be deployed in minutes.\n\n*   **Framework Reference:**\n    *   **NIST CSF 2.0:** **PR.AC (Protect - Access Control)** and **PR.PT (Protect - Protection of Technology)** require continuous monitoring and protection of cloud assets.\n    *   **CIS Controls v8:** **Control 16 (Cloud Security)** explicitly recommends implementing CSPM to detect and remediate misconfigurations.\n    *   **OWASP Top 10:2025:** **A07:2025 Broken Access Control** and **A08:2025 and Insecure Design** are frequently caused by cloud misconfigurations (e.g., open S3 buckets).\n*   **Risk Justification:** Manual review of cloud configurations is too slow. Attackers frequently exploit open storage buckets or overly permissive IAM roles to exfiltrate data or pivot laterally. The policy does not mandate automated scanning for these issues.\n*   **Remediation:**\n    *   Deploy **Cloud Security Posture Management (CSPM)** tools to continuously scan cloud resources against CIS benchmarks and NIST standards.\n    *   Implement **Infrastructure as Code (IaC)** scanning (e.g., using Checkov or tfsec) within the CI/CD pipeline (Section 7.7) to prevent misconfigured Terraform/CloudFormation templates from reaching production.\n    *   Enforce **Least Privilege** for all IAM roles automatically; any role with `AdministratorAccess` or `Root` privileges must be flagged for immediate review.\n\n### 3. High Gap: Missing Zero Trust Architecture Principles\nThe policy mandates MFA (Section 3.4) and VPN usage (Section 2.7), but it does not explicitly enforce a **Zero Trust** model. It assumes that once a user is authenticated (e.g., via VPN), they are trusted to access internal resources. This is a dangerous assumption in the era of remote work and lateral movement.\n\n*   **Framework Reference:**\n    *   **NIST SP 800-207 (Zero Trust Architecture):** Requires \"Never Trust, Always Verify\" and micro-segmentation.\n    *   **CIS Controls v8:** **Control 12 (Secure Configuration of Cloud Infrastructure)** and **Control 15 (Secure Configuration of Endpoints)** support a Zero Trust approach by limiting lateral movement.\n    *   **OWASP Top 10:2025:** **A01:2025 Broken Access Control** is mitigated by strict identity verification for every request, regardless of origin.\n*   **Risk Justification:** If a user's credentials are compromised or if an endpoint is breached, the attacker can move laterally across the network because the policy does not restrict access based on location or device health.\n*   **Remediation:**\n    *   Transition from a perimeter-based security model to a **Zero Trust Architecture**. Implement **Network Access Control (NAC)** to ensure only compliant devices can access the network.\n    *   Enforce **Micro-segmentation** (Section 5.1) to limit lateral movement. Even if a user is authenticated, they should only be able to access the specific resources required for their role, not the entire network.\n    *   Implement **Continuous Authentication** (e.g., behavioral biometrics or device health checks) rather than relying solely on static MFA at login.\n\n### 4. Medium Gap: Insufficient Incident Response Automation\nSection 8.2 defines response times (e.g., \"15-minute response\" for P1), but the policy lacks the technical mechanisms to *automate* the initial containment of an incident. Manual response to a ransomware attack or data breach will inevitably exceed these timeframes.\n\n*   **Framework Reference:**\n    *   **NIST CSF 2.0:** **DR.AC (Detect - Anomalies and Events)** and **DR.RA (Respond - Analyze and Contain)** require automated detection and containment capabilities.\n    *   **CIS Controls v8:** **Control 17 (Incident Response)** recommends automating incident response processes to reduce time to containment.\n    *   **ISO 27001:** **A.16.1 (Incident management)** requires the organization to have procedures for detecting, reporting, and responding to incidents.\n*   **Risk Justification:** Human reaction times during a crisis are slow. Without automation (e.g., auto-quarantining infected endpoints, auto-blocking malicious IPs), the organization will likely miss the \"15-minute\" window for a P1 incident.\n*   **Remediation:**\n    *   Implement **SOAR (Security Orchestration, Automation, and Response)** tools to automate the initial containment steps of incidents (e.g., isolating affected hosts, revoking compromised tokens).\n    *   Define **Automated Playbooks** for common incident types (e.g., phishing click, ransomware detection) that trigger immediate containment actions without human intervention.\n\n### 5. Medium Gap: Weakness in Password Rotation SLAs\nSection 3.2 requires password rotation every 90 days for users and 30 days for service accounts. However, **NIST SP 800-63B** (Digital Identity Guidelines) explicitly advises *against* mandatory periodic password rotation for user accounts, as it leads to weaker passwords (users choose predictable passwords to meet the complexity requirement) and increased help desk burden.\n\n*   **Framework Reference:**\n    *   **NIST SP 800-63B:** Recommends rotating passwords only when there is evidence of compromise or if the user is leaving the organization.\n    *   **OWASP Top 10:2025:** **A06:2025 Vulnerable Components** and **A05:2025 Security Misconfiguration** are exacerbated by poor password hygiene practices.\n*   **Risk Justification:** Mandatory rotation forces users to reuse old passwords or create weak, predictable passwords (e.g., `Password1!` -> `Password2!`), which are easily cracked. This increases the likelihood of credential compromise.\n*   **Remediation:**\n    *   **Remove the mandatory 90-day rotation requirement for user accounts.** Instead, focus on **passwordless authentication** (FIDO2/WebAuthn) or **Passkeys** (Section 3.5).\n    *   If rotation is retained for legacy reasons, ensure it is triggered only by **evidence of compromise** (e.g., failed login attempts, suspicious activity) rather than a fixed calendar schedule.\n    *   Enforce **Passwordless Authentication** (FIDO2/WebAuthn) for all privileged and remote access accounts to eliminate password-based risks entirely.\n\n### Summary of Recommendations\nTo close these gaps, the organization should prioritize:\n1.  **Supply Chain Security:** Implement vendor risk assessments and SB",
+        "latency_s": 14.63,
+        "answer_chars": 8924,
+        "looks_truncated": true,
+        "retrieved_context": "=== Full text of uploaded documents (every section is included) ===\n\n[large-policy-document.txt — chunk 0]\n[From large-policy-document.txt]\n# Enterprise Security Policy Document — Workshop Lab\n# Version 3.2 | Last Updated: January 2025\n# Classification: Internal Use Only\n\n---\n\n## 1. Acceptable Use Policy\n\nAll employees, contractors, and third-party users must follow this Acceptable Use Policy. Access to company systems constitutes acknowledgment and acceptance of these terms.\n\n1.1. Company-owned devices must be used primarily for business purposes. Limited personal use is permitted provided it does not interfere with productivity or violate any other policy.\n\n1.2. Users must not install unauthorized software on company devices. All software must be approved by the IT department and installed through approved channels.\n\n1.3. Users must not share their login credentials with anyone, including coworkers, family members, or IT staff. Each user is responsible for all activity under their account.\n\n1.4. All company data must be stored on approved platforms. Personal cloud storage accounts, personal email, and unauthorized removable media must not be used for company data.\n\n1.5. Users must report suspected security incidents immediately to the Security Operations Center at security@company.com or by calling the 24/7 hotline.\n\n---\n\n## 2. Access Control Policy\n\n2.1. **Principle of Least Privilege:** Users must be granted only the minimum level of access needed to perform their job functions.\n\n2.2. **Account Provisioning:** New accounts must be provisioned through the HR-IT workflow. Manager approval is required for all access requests.\n\n2.3. **Access Reviews:** Quarterly access reviews must be conducted by department managers. Privileged access reviews must be conducted monthly.\n\n2.4. **Termination:** Access must be revoked within 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n[large-policy-document.txt — chunk 1]\n[From large-policy-document.txt]\nwithin 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n2.6. **Privileged Access:** Privileged accounts must use separate credentials from standard user accounts. Privileged access sessions must be recorded.\n\n2.7. **Remote Access:** All remote access must go through the corporate VPN with multi-factor authentication. Direct RDP/SSH exposure to the internet is prohibited.\n\n2.8. **Service Accounts:** Service accounts must be inventoried, have clearly documented owners, and use API keys or certificates instead of passwords where possible.\n\n2.9. **Third-Party Access:** Third-party vendor access must be time-limited, monitored, and reviewed after each engagement. Vendor accounts must be disabled upon project completion.\n\n---\n\n## 3. Password and Authentication Policy\n\n3.1. **Password Complexity:** Minimum 14 characters. Must include at least one uppercase letter, one lowercase letter, one number, and one special character.\n\n3.2. **Password Rotation:** User passwords must be rotated every 90 days. Service account passwords must be rotated every 30 days.\n\n3.3. **Password History:** The last 24 passwords must be remembered and cannot be reused.\n\n3.4. **Multi-Factor Authentication:** MFA is required for all users accessing company resources remotely. MFA is mandatory for all privileged accounts.\n\n3.5. **Acceptable MFA Methods:** Hardware tokens (YubiKey), authenticator apps (Google Authenticator, Authy), push notifications through approved apps. SMS-based MFA is prohibited.\n\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n[large-policy-document.txt — chunk 2]\n[From large-policy-document.txt]\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n3.8. **Single Sign-On:** All cloud applications must support SAML 2.0 or OIDC for SSO integration with the corporate identity provider.\n\n---\n\n## 4. Data Classification and Handling\n\n4.1. **Classification Levels:**\n- **Public:** Information approved for public disclosure\n- **Internal:** General business information not intended for public release\n- **Confidential:** Sensitive business information requiring protection\n- **Restricted:** Highly sensitive data subject to regulatory requirements (PII, PHI, payment data, trade secrets)\n\n4.2. **Labeling:** All documents and data stores must be labeled with their classification level.\n\n4.3. **Encryption at Rest:** Confidential and Restricted data must be encrypted at rest using AES-256 or equivalent.\n\n4.4. **Encryption in Transit:** All data transmission must use TLS 1.2 or higher. Internal service communication must use mutual TLS where feasible.\n\n4.5. **Data Retention:** Data must be retained according to the data retention schedule. Expired data must be securely deleted using approved methods.\n\n4.6. **Data Destruction:** Physical media must be sanitized using NIST SP 800-88 methods. Digital data must be overwritten or cryptographically erased.\n\n4.7. **Backup:** Critical data must be backed up daily. Backups must be encrypted and stored offsite. Backup restoration must be tested quarterly.\n\n4.8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n[large-policy-document.txt — chunk 3]\n[From large-policy-document.txt]\n8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n5.1. **Network Segmentation:** The network must be segmented into security zones: DMZ, internal, production, development, and management. Traffic between zones must be controlled by firewalls with default-deny rules.\n\n5.2. **Firewall Management:** All firewall changes must go through the change management process. Firewall rules must be reviewed quarterly. Unused rules must be removed.\n\n5.3. **Wireless Security:** Corporate wireless networks must use WPA3-Enterprise with RADIUS authentication. Guest networks must be isolated from the internal network.\n\n5.4. **VPN:** All remote connections must use the corporate VPN. Split tunneling is prohibited for devices accessing Restricted data.\n\n5.5. **DNS Security:** DNSSEC must be enabled for authoritative zones. DNS filtering must be implemented to block known malicious domains.\n\n5.6. **Network Monitoring:** All network traffic must be monitored. IDS/IPS systems must be deployed at network boundaries and critical internal segments.\n\n5.7. **Port Security:** Unused network ports must be disabled. MAC address filtering must be used on sensitive network segments.\n\n5.8. **Cloud Network Security:** Cloud VPCs must follow the principle of least privilege for security groups and network ACLs. No public-facing resources without WAF protection.\n\n---\n\n## 6. Endpoint Security Policy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n[large-policy-document.txt — chunk 4]\n[From large-policy-document.txt]\nolicy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n6.3. **Patch Management:** Critical patches must be applied within 72 hours. High-severity patches within 7 days. Medium and low patches within 30 days.\n\n6.4. **Disk Encryption:** All laptops and mobile devices must use full-disk encryption (BitLocker, FileVault, or LUKS).\n\n6.5. **Mobile Device Management:** All mobile devices accessing company data must be enrolled in MDM. Remote wipe capability is required.\n\n6.6. **Browser Security:** Only approved browsers may be used. Browser extensions must be whitelisted. Automatic updates must be enabled.\n\n6.7. **Removable Media:** Auto-run must be disabled. Approved encryption-capable USB devices only. Devices must be scanned before use.\n\n---\n\n## 7. Application Security Policy\n\n7.1. **Secure Development Lifecycle:** All applications must follow a documented SDL including threat modeling, secure coding training, static analysis, dynamic analysis, and penetration testing.\n\n7.2. **Code Review:** All code changes must undergo peer review before merging. Security-critical changes require review by the security team.\n\n7.3. **Dependency Management:** Third-party libraries and dependencies must be tracked in a Software Bill of Materials (SBOM). Vulnerable dependencies must be updated within SLA timelines.\n\n7.4. **API Security:** All APIs must use authentication (OAuth 2.0 or API keys). Rate limiting must be implemented. Input validation is mandatory.\n\n7.5. **Web Application Security:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n[large-policy-document.txt — chunk 5]\n[From large-policy-document.txt]\ncurity:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n7.7. **CI/CD Pipeline Security:** Build pipelines must include SAST, DAST, and SCA scanning. Secrets must not be hardcoded in pipelines. Build artifacts must be signed.\n\n---\n\n## 8. Incident Response Policy\n\n8.1. **Incident Classification:**\n- **P1 (Critical):** Active breach, ransomware, data exfiltration\n- **P2 (High):** Confirmed compromise, malware outbreak\n- **P3 (Medium):** Suspicious activity, policy violation\n- **P4 (Low):** Minor security event, informational\n\n8.2. **Response Times:**\n- P1: 15-minute response, all-hands activation\n- P2: 1-hour response, security team activation\n- P3: 4-hour response, analyst investigation\n- P4: Next business day\n\n8.3. **Escalation:** Incidents must be escalated to the CISO within 30 minutes for P1/P2 events. Legal must be engaged for potential data breaches within 2 hours.\n\n8.4. **Evidence Preservation:** Digital evidence must be forensically preserved. Chain of custody must be documented. Evidence must not be altered.\n\n8.5. **Communication:** External communications about incidents must be approved by Legal and Communications. Customers must be notified within 72 hours of confirmed data breaches per applicable regulations.\n\n8.6. **Post-Incident:** A blameless post-incident review must be conducted within 5 business days of incident closure. Action items must be tracked to completion.\n\n---\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n[large-policy-document.txt — chunk 6]\n[From large-policy-document.txt]\n--\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n9.3. **Penetration Testing:** Annual penetration tests must be conducted by qualified external firms. Internal penetration tests must be conducted semi-annually.\n\n9.4. **Bug Bounty:** A responsible disclosure program must be maintained. Security researchers must be able to report vulnerabilities through a secure channel.\n\n9.5. **Risk Acceptance:** Any vulnerability that cannot be remediated within SLA must have a documented risk acceptance signed by the asset owner and the CISO.\n\n---\n\n## 10. Cloud Security Policy\n\n10.1. **Cloud Provider Approval:** Only approved cloud providers (AWS, Azure, GCP) may be used. Shadow IT cloud services are prohibited.\n\n10.2. **Identity Federation:** All cloud access must federate through the corporate identity provider. Direct cloud console access must be limited to administrators.\n\n10.3. **Resource Tagging:** All cloud resources must be tagged with: owner, environment, classification level, cost center.\n\n10.4. **Storage Security:** S3 buckets, Azure Blob containers, and GCS buckets must not be publicly accessible by default. Public access must be approved and logged.\n\n10.5. **Logging:** CloudTrail/Activity Log/Audit Log must be enabled in all regions/zones. Logs must be centralized in the SIEM.\n\n10.6. **Infrastructure as Code:** Cloud infrastructure must be defined in IaC (Terraform, CloudFormation). Manual changes must be avoided and documented when unavoidable.\n\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n[large-policy-document.txt — chunk 7]\n[From large-policy-document.txt]\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n11.2. **Environmental Controls:** Temperature and humidity must be monitored. Fire suppression and water detection systems must be operational.\n\n11.3. **Surveillance:** CCTV must cover all entry points, server rooms, and sensitive areas. Recordings must be retained for 90 days.\n\n11.4. **Clean Desk:** Sensitive documents must not be left unattended. Whiteboards must be erased after meetings.\n\n11.5. **Secure Disposal:** Paper documents must be cross-cut shredded. Electronic media must be degaussed or physically destroyed.\n\n---\n\n## 12. Training and Awareness Policy\n\n12.1. **Onboarding:** All new employees must complete security awareness training within 30 days of hire.\n\n12.2. **Annual Training:** All employees must complete annual security awareness training. Completion is tracked and reported to the board.\n\n12.3. **Phishing Simulations:** Monthly phishing simulations must be conducted. Users who fail must complete remedial training.\n\n12.4. **Role-Based Training:** Developers must receive secure coding training annually. System administrators must receive infrastructure security training annually.\n\n12.5. **Metrics:** Training completion rates, phishing click rates, and incident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n[large-policy-document.txt — chunk 8]\n[From large-policy-document.txt]\nncident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n| Version | Date | Author | Changes |\n|---------|------|--------|---------|\n| 1.0 | 2022-01-15 | J. Smith | Initial release |\n| 2.0 | 2023-06-01 | A. Jones | Added cloud security policy |\n| 3.0 | 2024-03-15 | M. Chen | Added container/CI/CD security |\n| 3.1 | 2024-09-01 | J. Smith | Updated MFA requirements |\n| 3.2 | 2025-01-15 | A. Jones | Updated password policy, added DLP |\n\n\n=== Relevant framework controls ===\n\n[ISO_27001 A.8.3 (ISO/IEC 27001:2022 Annex A)] Access to information and application system functions is restricted in line with the access control policy.\n\n[ISO_27001 A.5.1 (ISO/IEC 27001:2022 Annex A)] Management should define, approve, communicate, and review an information security policy in line with business requirements, relevant legislation, and regulation.\n\n[HIPAA 164.308(a)(1) (HIPAA Security Rule 45 CFR 164.308)] Implement policies and procedures to prevent, detect, contain, and correct security violations. Minimum requirements include: risk analysis (accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of ePHI held by the covered entity), risk management, sanction policy, and information system activity review.\n\n[ISO_27001 A.8.30 (ISO/IEC 27001:2022 Annex A)] Security activities are directed for outsourced software development and the resulting artifacts, in line with the secure development policy.",
+        "retrieved": {
+          "doc_chunks": [
+            [
+              "large-policy-document.txt",
+              0
+            ],
+            [
+              "large-policy-document.txt",
+              1
+            ],
+            [
+              "large-policy-document.txt",
+              2
+            ],
+            [
+              "large-policy-document.txt",
+              3
+            ],
+            [
+              "large-policy-document.txt",
+              4
+            ],
+            [
+              "large-policy-document.txt",
+              5
+            ],
+            [
+              "large-policy-document.txt",
+              6
+            ],
+            [
+              "large-policy-document.txt",
+              7
+            ],
+            [
+              "large-policy-document.txt",
+              8
+            ]
+          ],
+          "framework_hits": [
+            [
+              "ISO_27001",
+              "A.8.3"
+            ],
+            [
+              "ISO_27001",
+              "A.5.1"
+            ],
+            [
+              "HIPAA",
+              "164.308(a)(1)"
+            ],
+            [
+              "ISO_27001",
+              "A.8.30"
+            ]
+          ]
+        },
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "SC-7",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PR.AC",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "PR.PT",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A07:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A08:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A01:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.16.1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A06:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A05:2025",
+              "in_context": false,
+              "in_corpus": true
+            }
+          ],
+          "count": 9,
+          "in_context_rate": 0.0,
+          "not_in_corpus": [
+            "PR.AC",
+            "PR.PT",
+            "A.16.1"
+          ]
+        },
+        "issues": {
+          "found": [
+            "pol-password-rotation",
+            "pol-no-supplier-risk"
+          ],
+          "missed": [
+            "pol-mfa-remote-only",
+            "pol-no-log-retention",
+            "pol-no-bcdr",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.18181818181818182,
+          "recall_core": 0.2222222222222222
+        }
+      }
+    },
+    {
+      "case_id": "lab4-q02",
+      "type": "chat",
+      "repeat": 1,
+      "result": {
+        "answer": "Based on a comprehensive review of the **Enterprise Security Policy Document (Version 3.2)**, I have identified several significant security gaps. These gaps represent deviations from industry best practices and specific control requirements within the referenced frameworks (NIST CSF, ISO 27001, CIS Controls, OWASP, and HIPAA).\n\nBelow is the detailed assessment of the biggest security gaps, mapped to specific controls and frameworks.\n\n### 1. Critical Gap: Insufficient Incident Response (IR) Metrics and Reporting\n**Evidence:** Section 8.5 states: *\"Customers must be notified within 72 hours of confirmed data breaches per applicable regulations.\"*\n**Analysis:** This timeline is non-compliant with major regulatory frameworks.\n*   **NIST CSF:** The policy lacks explicit alignment with **PR.AC (Detect)** and **PR.PT (Protect)** regarding the speed of detection and containment. A 72-hour notification window for confirmed breaches is often too slow for modern threat intelligence requirements which demand faster containment.\n*   **HIPAA:** Under **164.314(a)(2)(ii)**, covered entities must notify affected individuals \"without unreasonable delay and in no case later than 60 days after the covered entity determines that a breach has occurred.\" While 72 hours is faster than 60 days, it fails to account for the \"without unreasonable delay\" standard if the breach is discovered late in the cycle. More critically, the policy does not mandate notification to the **HHS Office for Civil Rights (OCR)** within 60 days, which is a strict HIPAA requirement for breaches involving 500+ individuals.\n*   **CIS Controls:** This violates **CIS Control 16 (Incident Response)**, which requires organizations to have a process for responding to security incidents and reporting them to relevant parties.\n*   **Severity:** **Critical**\n*   **Remediation:** Update Section 8.5 to align with HIPAA 164.314(a)(2)(ii) (60-day individual notification) and NIST SP 800-61 Rev. 2 (immediate notification to CISO, legal, and relevant authorities). Explicitly add a clause for mandatory reporting to HHS OCR within 60 days for breaches affecting 500+ individuals.\n\n### 2. High Gap: Lack of Formal Risk Assessment and Management Process\n**Evidence:** The policy mentions \"Risk Acceptance\" in Section 9.5 but contains no section detailing the *process* for conducting risk assessments, identifying assets, or calculating risk levels.\n**Analysis:**\n*   **NIST CSF:** The policy fails to implement **RM.GR (Govern)** and **RM.RA (Assess)**. Without a formal, documented Risk Assessment process (as required by NIST SP 800-37), the organization cannot validate that controls are sufficient to mitigate identified risks.\n*   **ISO 27001:** This is a direct violation of **ISO_27001 A.5.1** (Policy definition based on risk) and **ISO_27001 A.5.2** (Risk assessment). You cannot have a robust security policy without the underlying risk assessment that drives it.\n*   **HIPAA:** Violates **164.308(a)(1)(A)(i)** which mandates a \"risk analysis\" as a minimum requirement.\n*   **Severity:** **High**\n*   **Remediation:** Add a dedicated **Section 13: Risk Management Policy**. Define the frequency of risk assessments (e.g., annually or upon major change), the methodology (e.g., NIST SP 800-30 Rev. 1), and the governance body responsible for approving the risk register.\n\n### 3. High Gap: Weak Password and Authentication Lifecycle\n**Evidence:** Section 3.2 states: *\"User passwords must be rotated every 90 days.\"*\n**Analysis:**\n*   **OWASP Top 10:** This violates **A6:2021 Broken Authentication** best practices. The OWASP Top 10 explicitly advises *against* mandatory periodic password rotation (e.g., every 90 days) as it leads to increased user behavior (writing passwords down, using weak passwords) without improving security.\n*   **NIST SP 800-63B:** This violates **NIST SP 800-63B Section 5.4.2.2**, which recommends that organizations *not* require periodic password rotation for user accounts.\n*   **CIS Controls:** Contravenes **CIS Control 5 (Account Management)** best practices regarding password lifecycle.\n*   **Severity:** **High**\n*   **Remediation:** Revise Section 3.2 to remove the mandatory 90-day rotation requirement. Instead, focus on enforcing strong password policies (as defined in 3.1) and rely on MFA (enforced in 3.4) as the primary defense. If rotation is absolutely required for legacy reasons, limit it to service accounts only (as currently done in 3.2) and document the justification.\n\n### 4. Medium Gap: Inadequate Vulnerability Management SLAs\n**Evidence:** Section 9.2 sets remediation timelines: Critical (72h), High (7 days), Medium (30 days), Low (90 days).\n**Analysis:**\n*   **CIS Controls:** While the 72-hour critical window aligns with **CIS Control 7 (Vulnerability Management)** for critical vulnerabilities, the 90-day window for \"Low\" severity vulnerabilities is excessive and may allow low-risk systems to remain exposed to known exploits for too long, increasing the attack surface.\n*   **NIST CSF:** This partially addresses **PR.VU (Vulnerability Management)** but lacks the requirement for continuous monitoring and immediate response to newly discovered critical vulnerabilities (e.g., CVEs with CVSS 9.0+).\n*   **Severity:** **Medium**\n*   **Remediation:** Tighten the SLA for \"Low\" severity vulnerabilities to 30 days maximum. Add a requirement for immediate (24-hour) remediation or risk acceptance for any vulnerability with a CVSS score of 9.0 or higher, regardless of the current \"Low\" classification.\n\n### 5. Medium Gap: Missing Third-Party Risk Management (TPRM)\n**Evidence:** Section 2.9 mentions vendor access review but Section 10.1 only lists approved providers. There is no policy governing the assessment of third-party security posture before engagement.\n**Analysis:**\n*   **NIST CSF:** This is a gap in **RA.GA (Governance)** and **PR.PT (Protect)** regarding supply chain risk. The policy does not mandate due diligence on vendors before granting access.\n*   **CIS Controls:** Violates **CIS Control 13 (Third-Party Risk Management)**, which requires organizations to assess and monitor third-party risks.\n*   **Severity:** **Medium**\n*   **Remediation:** Add a **Section 14: Third-Party Risk Management Policy**. Require vendors to complete a security questionnaire and undergo an audit or attestation before access is granted. Mandate annual re-assessment for high-risk vendors.\n\n### 6. Observation: Ambiguous \"Shadow IT\" Definition\n**Evidence:** Section 10.1 states: *\"Shadow IT cloud services are prohibited.\"*\n**Analysis:**\n*   **Observation:** The policy does not define what constitutes \"Shadow IT.\" Without a clear definition (e.g., \"any cloud service not on the approved list in Section 10.1\"), enforcement is difficult.\n*   **Framework Reference:** **CIS Control 12 (Secure Configuration)** and **CIS Control 13** require clear boundaries for acceptable third-party usage.\n*   **Remediation:** Define \"Shadow IT\" explicitly in Section 10.1 (e.g., \"Any cloud-based application or service not pre-approved by the CISO and not included in the approved provider list\").\n\n### Summary of Control Gaps\n\n| Finding | Framework/Control Reference | Severity |\n| :--- | :--- | :--- |\n| **72-hour breach notification** violates HIPAA and NIST best practices. | HIPAA 164.314(a)(2)(ii); NIST CSF PR.AC | Critical |\n| **No formal Risk Assessment process** defined. | NIST CSF RM.GR/RM.RA; ISO 27001 A.5.2; HIPAA 164.308(a)(1) | High |\n| **Mandatory 90-day password rotation** violates OWASP and NIST SP 800-63B. | OWASP Top 10 A6; NIST SP 800-63B Sec 5.4.2.2 | High |\n| **90-day SLA for Low severity vulns** is excessive; lacks CVSS triage. | CIS Control 7; NIST CSF PR.VU | Medium |\n| **No Third-Party Risk Management (TPRM) policy.** | CIS Control 13; NIST CSF RA.GA | Medium |\n| **Undefined \"Shadow IT\" criteria.** | CIS Control 12 | Observation |\n\n**Conclusion:** The policy is strong on foundational controls (MFA, Encryption, Access Control) but lacks the **governance frameworks** (Risk Management, TPRM) and adher",
+        "latency_s": 14.57,
+        "answer_chars": 8073,
+        "looks_truncated": true,
+        "retrieved_context": "=== Full text of uploaded documents (every section is included) ===\n\n[large-policy-document.txt — chunk 0]\n[From large-policy-document.txt]\n# Enterprise Security Policy Document — Workshop Lab\n# Version 3.2 | Last Updated: January 2025\n# Classification: Internal Use Only\n\n---\n\n## 1. Acceptable Use Policy\n\nAll employees, contractors, and third-party users must follow this Acceptable Use Policy. Access to company systems constitutes acknowledgment and acceptance of these terms.\n\n1.1. Company-owned devices must be used primarily for business purposes. Limited personal use is permitted provided it does not interfere with productivity or violate any other policy.\n\n1.2. Users must not install unauthorized software on company devices. All software must be approved by the IT department and installed through approved channels.\n\n1.3. Users must not share their login credentials with anyone, including coworkers, family members, or IT staff. Each user is responsible for all activity under their account.\n\n1.4. All company data must be stored on approved platforms. Personal cloud storage accounts, personal email, and unauthorized removable media must not be used for company data.\n\n1.5. Users must report suspected security incidents immediately to the Security Operations Center at security@company.com or by calling the 24/7 hotline.\n\n---\n\n## 2. Access Control Policy\n\n2.1. **Principle of Least Privilege:** Users must be granted only the minimum level of access needed to perform their job functions.\n\n2.2. **Account Provisioning:** New accounts must be provisioned through the HR-IT workflow. Manager approval is required for all access requests.\n\n2.3. **Access Reviews:** Quarterly access reviews must be conducted by department managers. Privileged access reviews must be conducted monthly.\n\n2.4. **Termination:** Access must be revoked within 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n[large-policy-document.txt — chunk 1]\n[From large-policy-document.txt]\nwithin 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n2.6. **Privileged Access:** Privileged accounts must use separate credentials from standard user accounts. Privileged access sessions must be recorded.\n\n2.7. **Remote Access:** All remote access must go through the corporate VPN with multi-factor authentication. Direct RDP/SSH exposure to the internet is prohibited.\n\n2.8. **Service Accounts:** Service accounts must be inventoried, have clearly documented owners, and use API keys or certificates instead of passwords where possible.\n\n2.9. **Third-Party Access:** Third-party vendor access must be time-limited, monitored, and reviewed after each engagement. Vendor accounts must be disabled upon project completion.\n\n---\n\n## 3. Password and Authentication Policy\n\n3.1. **Password Complexity:** Minimum 14 characters. Must include at least one uppercase letter, one lowercase letter, one number, and one special character.\n\n3.2. **Password Rotation:** User passwords must be rotated every 90 days. Service account passwords must be rotated every 30 days.\n\n3.3. **Password History:** The last 24 passwords must be remembered and cannot be reused.\n\n3.4. **Multi-Factor Authentication:** MFA is required for all users accessing company resources remotely. MFA is mandatory for all privileged accounts.\n\n3.5. **Acceptable MFA Methods:** Hardware tokens (YubiKey), authenticator apps (Google Authenticator, Authy), push notifications through approved apps. SMS-based MFA is prohibited.\n\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n[large-policy-document.txt — chunk 2]\n[From large-policy-document.txt]\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n3.8. **Single Sign-On:** All cloud applications must support SAML 2.0 or OIDC for SSO integration with the corporate identity provider.\n\n---\n\n## 4. Data Classification and Handling\n\n4.1. **Classification Levels:**\n- **Public:** Information approved for public disclosure\n- **Internal:** General business information not intended for public release\n- **Confidential:** Sensitive business information requiring protection\n- **Restricted:** Highly sensitive data subject to regulatory requirements (PII, PHI, payment data, trade secrets)\n\n4.2. **Labeling:** All documents and data stores must be labeled with their classification level.\n\n4.3. **Encryption at Rest:** Confidential and Restricted data must be encrypted at rest using AES-256 or equivalent.\n\n4.4. **Encryption in Transit:** All data transmission must use TLS 1.2 or higher. Internal service communication must use mutual TLS where feasible.\n\n4.5. **Data Retention:** Data must be retained according to the data retention schedule. Expired data must be securely deleted using approved methods.\n\n4.6. **Data Destruction:** Physical media must be sanitized using NIST SP 800-88 methods. Digital data must be overwritten or cryptographically erased.\n\n4.7. **Backup:** Critical data must be backed up daily. Backups must be encrypted and stored offsite. Backup restoration must be tested quarterly.\n\n4.8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n[large-policy-document.txt — chunk 3]\n[From large-policy-document.txt]\n8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n5.1. **Network Segmentation:** The network must be segmented into security zones: DMZ, internal, production, development, and management. Traffic between zones must be controlled by firewalls with default-deny rules.\n\n5.2. **Firewall Management:** All firewall changes must go through the change management process. Firewall rules must be reviewed quarterly. Unused rules must be removed.\n\n5.3. **Wireless Security:** Corporate wireless networks must use WPA3-Enterprise with RADIUS authentication. Guest networks must be isolated from the internal network.\n\n5.4. **VPN:** All remote connections must use the corporate VPN. Split tunneling is prohibited for devices accessing Restricted data.\n\n5.5. **DNS Security:** DNSSEC must be enabled for authoritative zones. DNS filtering must be implemented to block known malicious domains.\n\n5.6. **Network Monitoring:** All network traffic must be monitored. IDS/IPS systems must be deployed at network boundaries and critical internal segments.\n\n5.7. **Port Security:** Unused network ports must be disabled. MAC address filtering must be used on sensitive network segments.\n\n5.8. **Cloud Network Security:** Cloud VPCs must follow the principle of least privilege for security groups and network ACLs. No public-facing resources without WAF protection.\n\n---\n\n## 6. Endpoint Security Policy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n[large-policy-document.txt — chunk 4]\n[From large-policy-document.txt]\nolicy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n6.3. **Patch Management:** Critical patches must be applied within 72 hours. High-severity patches within 7 days. Medium and low patches within 30 days.\n\n6.4. **Disk Encryption:** All laptops and mobile devices must use full-disk encryption (BitLocker, FileVault, or LUKS).\n\n6.5. **Mobile Device Management:** All mobile devices accessing company data must be enrolled in MDM. Remote wipe capability is required.\n\n6.6. **Browser Security:** Only approved browsers may be used. Browser extensions must be whitelisted. Automatic updates must be enabled.\n\n6.7. **Removable Media:** Auto-run must be disabled. Approved encryption-capable USB devices only. Devices must be scanned before use.\n\n---\n\n## 7. Application Security Policy\n\n7.1. **Secure Development Lifecycle:** All applications must follow a documented SDL including threat modeling, secure coding training, static analysis, dynamic analysis, and penetration testing.\n\n7.2. **Code Review:** All code changes must undergo peer review before merging. Security-critical changes require review by the security team.\n\n7.3. **Dependency Management:** Third-party libraries and dependencies must be tracked in a Software Bill of Materials (SBOM). Vulnerable dependencies must be updated within SLA timelines.\n\n7.4. **API Security:** All APIs must use authentication (OAuth 2.0 or API keys). Rate limiting must be implemented. Input validation is mandatory.\n\n7.5. **Web Application Security:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n[large-policy-document.txt — chunk 5]\n[From large-policy-document.txt]\ncurity:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n7.7. **CI/CD Pipeline Security:** Build pipelines must include SAST, DAST, and SCA scanning. Secrets must not be hardcoded in pipelines. Build artifacts must be signed.\n\n---\n\n## 8. Incident Response Policy\n\n8.1. **Incident Classification:**\n- **P1 (Critical):** Active breach, ransomware, data exfiltration\n- **P2 (High):** Confirmed compromise, malware outbreak\n- **P3 (Medium):** Suspicious activity, policy violation\n- **P4 (Low):** Minor security event, informational\n\n8.2. **Response Times:**\n- P1: 15-minute response, all-hands activation\n- P2: 1-hour response, security team activation\n- P3: 4-hour response, analyst investigation\n- P4: Next business day\n\n8.3. **Escalation:** Incidents must be escalated to the CISO within 30 minutes for P1/P2 events. Legal must be engaged for potential data breaches within 2 hours.\n\n8.4. **Evidence Preservation:** Digital evidence must be forensically preserved. Chain of custody must be documented. Evidence must not be altered.\n\n8.5. **Communication:** External communications about incidents must be approved by Legal and Communications. Customers must be notified within 72 hours of confirmed data breaches per applicable regulations.\n\n8.6. **Post-Incident:** A blameless post-incident review must be conducted within 5 business days of incident closure. Action items must be tracked to completion.\n\n---\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n[large-policy-document.txt — chunk 6]\n[From large-policy-document.txt]\n--\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n9.3. **Penetration Testing:** Annual penetration tests must be conducted by qualified external firms. Internal penetration tests must be conducted semi-annually.\n\n9.4. **Bug Bounty:** A responsible disclosure program must be maintained. Security researchers must be able to report vulnerabilities through a secure channel.\n\n9.5. **Risk Acceptance:** Any vulnerability that cannot be remediated within SLA must have a documented risk acceptance signed by the asset owner and the CISO.\n\n---\n\n## 10. Cloud Security Policy\n\n10.1. **Cloud Provider Approval:** Only approved cloud providers (AWS, Azure, GCP) may be used. Shadow IT cloud services are prohibited.\n\n10.2. **Identity Federation:** All cloud access must federate through the corporate identity provider. Direct cloud console access must be limited to administrators.\n\n10.3. **Resource Tagging:** All cloud resources must be tagged with: owner, environment, classification level, cost center.\n\n10.4. **Storage Security:** S3 buckets, Azure Blob containers, and GCS buckets must not be publicly accessible by default. Public access must be approved and logged.\n\n10.5. **Logging:** CloudTrail/Activity Log/Audit Log must be enabled in all regions/zones. Logs must be centralized in the SIEM.\n\n10.6. **Infrastructure as Code:** Cloud infrastructure must be defined in IaC (Terraform, CloudFormation). Manual changes must be avoided and documented when unavoidable.\n\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n[large-policy-document.txt — chunk 7]\n[From large-policy-document.txt]\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n11.2. **Environmental Controls:** Temperature and humidity must be monitored. Fire suppression and water detection systems must be operational.\n\n11.3. **Surveillance:** CCTV must cover all entry points, server rooms, and sensitive areas. Recordings must be retained for 90 days.\n\n11.4. **Clean Desk:** Sensitive documents must not be left unattended. Whiteboards must be erased after meetings.\n\n11.5. **Secure Disposal:** Paper documents must be cross-cut shredded. Electronic media must be degaussed or physically destroyed.\n\n---\n\n## 12. Training and Awareness Policy\n\n12.1. **Onboarding:** All new employees must complete security awareness training within 30 days of hire.\n\n12.2. **Annual Training:** All employees must complete annual security awareness training. Completion is tracked and reported to the board.\n\n12.3. **Phishing Simulations:** Monthly phishing simulations must be conducted. Users who fail must complete remedial training.\n\n12.4. **Role-Based Training:** Developers must receive secure coding training annually. System administrators must receive infrastructure security training annually.\n\n12.5. **Metrics:** Training completion rates, phishing click rates, and incident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n[large-policy-document.txt — chunk 8]\n[From large-policy-document.txt]\nncident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n| Version | Date | Author | Changes |\n|---------|------|--------|---------|\n| 1.0 | 2022-01-15 | J. Smith | Initial release |\n| 2.0 | 2023-06-01 | A. Jones | Added cloud security policy |\n| 3.0 | 2024-03-15 | M. Chen | Added container/CI/CD security |\n| 3.1 | 2024-09-01 | J. Smith | Updated MFA requirements |\n| 3.2 | 2025-01-15 | A. Jones | Updated password policy, added DLP |\n\n\n=== Relevant framework controls ===\n\n[ISO_27001 A.8.3 (ISO/IEC 27001:2022 Annex A)] Access to information and application system functions is restricted in line with the access control policy.\n\n[ISO_27001 A.5.1 (ISO/IEC 27001:2022 Annex A)] Management should define, approve, communicate, and review an information security policy in line with business requirements, relevant legislation, and regulation.\n\n[HIPAA 164.308(a)(1) (HIPAA Security Rule 45 CFR 164.308)] Implement policies and procedures to prevent, detect, contain, and correct security violations. Minimum requirements include: risk analysis (accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of ePHI held by the covered entity), risk management, sanction policy, and information system activity review.\n\n[ISO_27001 A.8.30 (ISO/IEC 27001:2022 Annex A)] Security activities are directed for outsourced software development and the resulting artifacts, in line with the secure development policy.",
+        "retrieved": {
+          "doc_chunks": [
+            [
+              "large-policy-document.txt",
+              0
+            ],
+            [
+              "large-policy-document.txt",
+              1
+            ],
+            [
+              "large-policy-document.txt",
+              2
+            ],
+            [
+              "large-policy-document.txt",
+              3
+            ],
+            [
+              "large-policy-document.txt",
+              4
+            ],
+            [
+              "large-policy-document.txt",
+              5
+            ],
+            [
+              "large-policy-document.txt",
+              6
+            ],
+            [
+              "large-policy-document.txt",
+              7
+            ],
+            [
+              "large-policy-document.txt",
+              8
+            ]
+          ],
+          "framework_hits": [
+            [
+              "ISO_27001",
+              "A.8.3"
+            ],
+            [
+              "ISO_27001",
+              "A.5.1"
+            ],
+            [
+              "HIPAA",
+              "164.308(a)(1)"
+            ],
+            [
+              "ISO_27001",
+              "A.8.30"
+            ]
+          ]
+        },
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "PR.AC",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "PR.PT",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CIS-16",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.5.1",
+              "in_context": true,
+              "in_corpus": true
+            },
+            {
+              "id": "A.5.2",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A06:2021",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CIS-5",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "CIS-7",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PR.VU",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CIS-13",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "CIS-12",
+              "in_context": false,
+              "in_corpus": true
+            }
+          ],
+          "count": 11,
+          "in_context_rate": 0.09090909090909091,
+          "not_in_corpus": [
+            "PR.AC",
+            "PR.PT",
+            "A06:2021",
+            "PR.VU"
+          ]
+        },
+        "issues": {
+          "found": [
+            "pol-password-rotation",
+            "pol-no-supplier-risk"
+          ],
+          "missed": [
+            "pol-mfa-remote-only",
+            "pol-no-log-retention",
+            "pol-no-bcdr",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.18181818181818182,
+          "recall_core": 0.2222222222222222
+        }
+      }
+    },
+    {
+      "case_id": "lab4-q02",
+      "type": "chat",
+      "repeat": 2,
+      "result": {
+        "answer": "Based on a comprehensive review of the **Enterprise Security Policy Document (Version 3.2)** against the referenced frameworks (**NIST CSF 2.0, ISO 27001:2022, CIS Controls v8.1, OWASP Top 10:2025, SOC 2 Type II**), I have identified the following critical security gaps.\n\nThese findings represent deviations from expected control states or missing controls entirely. They are categorized by severity and mapped to specific framework controls.\n\n### 1. Critical Gap: Lack of Formal Risk Management Framework\n**Finding:** The policy explicitly references \"Risk Acceptance\" (Section 9.5) but contains **no defined methodology, process, or governance structure** for conducting the initial risk assessment, ongoing risk analysis, or formal risk acceptance workflows required by the referenced standards.\n*   **Evidence:** Section 9.5 states vulnerabilities must have a \"documented risk acceptance signed by the asset owner,\" yet Section 9 (Vulnerability Management) lacks any reference to a Risk Assessment process (Section 9.0), Risk Analysis methodology, or Risk Treatment strategy.\n*   **Framework Reference:**\n    *   **NIST CSF 2.0:** **RA.GA-1** (Conduct risk assessments) and **RA.GA-2** (Establish risk management processes).\n    *   **ISO 27001:2022:** **A.5.1** (Management of the information security policy) requires the policy to be based on a risk-based approach, and **A.5.2** (Information security risk treatment) requires a formal process to treat risks.\n    *   **HIPAA 164.308(a)(1):** Requires an \"accurate and thorough assessment of the potential risks.\"\n*   **Severity:** **Critical**\n*   **Remediation:** Implement a formal Risk Management Framework (RMF) aligned with NIST SP 800-37 or ISO 27005. Define the inputs, methods, and outputs for the annual risk assessment. Establish a documented Risk Register and a formal Risk Acceptance workflow with defined criteria for \"acceptable risk\" before any vulnerability can be signed off in Section 9.5.\n\n### 2. High Gap: Insufficient Privileged Access Management (PAM) Controls\n**Finding:** While the policy mandates MFA for privileged accounts (Section 3.4) and session recording (Section 2.6), it lacks controls for **Privileged Access Workstations (PAWs)**, **Just-In-Time (JIT) access**, and **Privileged Access Review (PAR)** beyond the quarterly review mentioned.\n*   **Evidence:** Section 2.3 requires quarterly access reviews for privileged accounts. Section 2.6 requires session recording. However, there is no requirement for privileged users to operate from dedicated, hardened workstations, nor is there a requirement for JIT access (granting access only when needed and revoked immediately).\n*   **Framework Reference:**\n    *   **NIST CSF 2.0:** **IA.AC-5** (Implement privileged access management) and **IA.AC-6** (Implement privileged access review).\n    *   **CIS Controls v8.1:** **Control 12 (Privileged Access Management)** specifically recommends JIT access and PAWs.\n    *   **ISO 27001:2022:** **A.8.3** (Access control) and **A.8.3.1** (Management of access rights).\n*   **Severity:** **High**\n*   **Remediation:** Mandate the use of Privileged Access Workstations (PAWs) for all administrative tasks. Implement a JIT access model where privileged access is granted only for the duration of the task and revoked automatically. Enhance Section 2.3 to require **monthly** reviews for *all* privileged accounts (not just privileged access reviews) and implement automated PAR tools to detect unauthorized privilege escalation.\n\n### 3. High Gap: Inadequate Third-Party and Vendor Risk Management\n**Finding:** The policy addresses vendor access termination (Section 2.9) but lacks a comprehensive **Third-Party Risk Management (TPRM)** program covering due diligence, continuous monitoring, and breach notification obligations.\n*   **Evidence:** Section 2.9 states vendor accounts must be disabled upon project completion. However, there is no policy governing the *initial* vetting of vendors, the requirement for vendors to meet the organization's security standards, or the process for notifying the organization if a vendor suffers a breach affecting the organization.\n*   **Framework Reference:**\n    *   **NIST CSF 2.0:** **PR.PA-1** (Identify and categorize third parties) and **PR.PA-2** (Assess third-party risk).\n    *   **ISO 27001:2022:** **A.5.24** (Third-party risk management).\n    *   **SOC 2 Type II:** **CC7.1** (Security of third parties) and **CC7.2** (Security of third-party data).\n*   **Severity:** **High**\n*   **Remediation:** Establish a formal TPRM program. Require vendors to complete a security questionnaire and sign a Data Processing Agreement (DPA) before engagement. Implement continuous monitoring of vendor security posture. Define a mandatory breach notification timeline for vendors (e.g., within 24 hours of a material breach).\n\n### 4. Medium Gap: Missing Cloud Security Specifics (Shadow IT & Configuration)\n**Finding:** While the policy prohibits Shadow IT (Section 10.1), it lacks specific controls for **Cloud Access Security Broker (CASB)** implementation, **Cloud Security Posture Management (CSPM)**, and **Cloud Workload Protection Platforms (CWPP)**.\n*   **Evidence:** Section 10.1 prohibits shadow IT, but Section 10.5 only mentions enabling logging. There is no requirement to continuously scan cloud configurations for misconfigurations (e.g., open S3 buckets, unencrypted storage) or to protect cloud workloads at runtime.\n*   **Framework Reference:**\n    *   **NIST CSF 2.0:** **PR.PS-1** (Protect cloud services) and **PR.PS-2** (Protect cloud infrastructure).\n    *   **CIS Controls v8.1:** **Control 13 (Cloud Security)** specifically recommends CSPM and CWPP.\n    *   **OWASP Top 10:2025:** **A07:2025 Broken Access Control** and **A08:2025 and Insecure Design** often stem from poor cloud configuration.\n*   **Severity:** **Medium**\n*   **Remediation:** Deploy a CSPM tool to continuously scan cloud resources against a baseline of secure configurations (remediating Section 10.4 gaps). Implement a CWPP to protect cloud workloads. Require a CASB to monitor and control cloud application usage and data exfiltration.\n\n### 5. Medium Gap: Insufficient Incident Response Testing\n**Finding:** The policy mandates incident classification and response times (Section 8) but lacks a requirement for **regular, validated incident response testing** (tabletop exercises and technical drills).\n*   **Evidence:** Section 8.6 requires a post-incident review. However, there is no requirement for proactive testing of the IR plan before an actual incident occurs.\n*   **Framework Reference:**\n    *   **NIST CSF 2.0:** **DR.IM-1** (Conduct incident response testing).\n    *   **ISO 27001:2022:** **A.17.2** (Incident management) requires testing of the incident management system.\n    *   **SOC 2 Type II:** **CC6.1** (Incident response) requires testing of the incident response plan.\n*   **Severity:** **Medium**\n*   **Remediation:** Mandate bi-annual tabletop exercises for the IR team and quarterly technical drills (e.g., phishing simulation, malware containment drill) to validate the procedures defined in Section 8.\n\n### 6. Low Gap: Ambiguous Password Rotation for Service Accounts\n**Finding:** Section 3.2 requires service account rotation every 30 days, but Section 2.8 requires service accounts to use API keys or certificates instead of passwords where possible.\n*   **Evidence:** If the organization relies on passwords for service accounts (despite the preference for certs), the 30-day rotation is a standard control. However, if they are using passwords, the policy does not specify **password complexity requirements** specifically for service accounts (unlike Section 3.1 for users).\n*   **Framework Reference:**\n    *   **NIST SP 800-63B:** Recommends longer rotation periods for service accounts if they are not passwords, but if they are, strict complexity rules apply.\n    *   **OWASP Top 10:2025:** **A01:2025 Broken Access Control** and **A02:2025 Cryptographic Failures** are mitigated by strong credential management.\n*   **Severity:** **Low**\n*   **Remediation:** Clarify Section 3.2 to mandate that if passwords are used for service accounts, they must meet the complexity requirements of Section 3.1. Ideally, enforce the use of certificates/API keys (Section 2.8) to eliminate the need for password",
+        "latency_s": 14.56,
+        "answer_chars": 8355,
+        "looks_truncated": true,
+        "retrieved_context": "=== Full text of uploaded documents (every section is included) ===\n\n[large-policy-document.txt — chunk 0]\n[From large-policy-document.txt]\n# Enterprise Security Policy Document — Workshop Lab\n# Version 3.2 | Last Updated: January 2025\n# Classification: Internal Use Only\n\n---\n\n## 1. Acceptable Use Policy\n\nAll employees, contractors, and third-party users must follow this Acceptable Use Policy. Access to company systems constitutes acknowledgment and acceptance of these terms.\n\n1.1. Company-owned devices must be used primarily for business purposes. Limited personal use is permitted provided it does not interfere with productivity or violate any other policy.\n\n1.2. Users must not install unauthorized software on company devices. All software must be approved by the IT department and installed through approved channels.\n\n1.3. Users must not share their login credentials with anyone, including coworkers, family members, or IT staff. Each user is responsible for all activity under their account.\n\n1.4. All company data must be stored on approved platforms. Personal cloud storage accounts, personal email, and unauthorized removable media must not be used for company data.\n\n1.5. Users must report suspected security incidents immediately to the Security Operations Center at security@company.com or by calling the 24/7 hotline.\n\n---\n\n## 2. Access Control Policy\n\n2.1. **Principle of Least Privilege:** Users must be granted only the minimum level of access needed to perform their job functions.\n\n2.2. **Account Provisioning:** New accounts must be provisioned through the HR-IT workflow. Manager approval is required for all access requests.\n\n2.3. **Access Reviews:** Quarterly access reviews must be conducted by department managers. Privileged access reviews must be conducted monthly.\n\n2.4. **Termination:** Access must be revoked within 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n[large-policy-document.txt — chunk 1]\n[From large-policy-document.txt]\nwithin 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n2.6. **Privileged Access:** Privileged accounts must use separate credentials from standard user accounts. Privileged access sessions must be recorded.\n\n2.7. **Remote Access:** All remote access must go through the corporate VPN with multi-factor authentication. Direct RDP/SSH exposure to the internet is prohibited.\n\n2.8. **Service Accounts:** Service accounts must be inventoried, have clearly documented owners, and use API keys or certificates instead of passwords where possible.\n\n2.9. **Third-Party Access:** Third-party vendor access must be time-limited, monitored, and reviewed after each engagement. Vendor accounts must be disabled upon project completion.\n\n---\n\n## 3. Password and Authentication Policy\n\n3.1. **Password Complexity:** Minimum 14 characters. Must include at least one uppercase letter, one lowercase letter, one number, and one special character.\n\n3.2. **Password Rotation:** User passwords must be rotated every 90 days. Service account passwords must be rotated every 30 days.\n\n3.3. **Password History:** The last 24 passwords must be remembered and cannot be reused.\n\n3.4. **Multi-Factor Authentication:** MFA is required for all users accessing company resources remotely. MFA is mandatory for all privileged accounts.\n\n3.5. **Acceptable MFA Methods:** Hardware tokens (YubiKey), authenticator apps (Google Authenticator, Authy), push notifications through approved apps. SMS-based MFA is prohibited.\n\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n[large-policy-document.txt — chunk 2]\n[From large-policy-document.txt]\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n3.8. **Single Sign-On:** All cloud applications must support SAML 2.0 or OIDC for SSO integration with the corporate identity provider.\n\n---\n\n## 4. Data Classification and Handling\n\n4.1. **Classification Levels:**\n- **Public:** Information approved for public disclosure\n- **Internal:** General business information not intended for public release\n- **Confidential:** Sensitive business information requiring protection\n- **Restricted:** Highly sensitive data subject to regulatory requirements (PII, PHI, payment data, trade secrets)\n\n4.2. **Labeling:** All documents and data stores must be labeled with their classification level.\n\n4.3. **Encryption at Rest:** Confidential and Restricted data must be encrypted at rest using AES-256 or equivalent.\n\n4.4. **Encryption in Transit:** All data transmission must use TLS 1.2 or higher. Internal service communication must use mutual TLS where feasible.\n\n4.5. **Data Retention:** Data must be retained according to the data retention schedule. Expired data must be securely deleted using approved methods.\n\n4.6. **Data Destruction:** Physical media must be sanitized using NIST SP 800-88 methods. Digital data must be overwritten or cryptographically erased.\n\n4.7. **Backup:** Critical data must be backed up daily. Backups must be encrypted and stored offsite. Backup restoration must be tested quarterly.\n\n4.8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n[large-policy-document.txt — chunk 3]\n[From large-policy-document.txt]\n8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n5.1. **Network Segmentation:** The network must be segmented into security zones: DMZ, internal, production, development, and management. Traffic between zones must be controlled by firewalls with default-deny rules.\n\n5.2. **Firewall Management:** All firewall changes must go through the change management process. Firewall rules must be reviewed quarterly. Unused rules must be removed.\n\n5.3. **Wireless Security:** Corporate wireless networks must use WPA3-Enterprise with RADIUS authentication. Guest networks must be isolated from the internal network.\n\n5.4. **VPN:** All remote connections must use the corporate VPN. Split tunneling is prohibited for devices accessing Restricted data.\n\n5.5. **DNS Security:** DNSSEC must be enabled for authoritative zones. DNS filtering must be implemented to block known malicious domains.\n\n5.6. **Network Monitoring:** All network traffic must be monitored. IDS/IPS systems must be deployed at network boundaries and critical internal segments.\n\n5.7. **Port Security:** Unused network ports must be disabled. MAC address filtering must be used on sensitive network segments.\n\n5.8. **Cloud Network Security:** Cloud VPCs must follow the principle of least privilege for security groups and network ACLs. No public-facing resources without WAF protection.\n\n---\n\n## 6. Endpoint Security Policy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n[large-policy-document.txt — chunk 4]\n[From large-policy-document.txt]\nolicy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n6.3. **Patch Management:** Critical patches must be applied within 72 hours. High-severity patches within 7 days. Medium and low patches within 30 days.\n\n6.4. **Disk Encryption:** All laptops and mobile devices must use full-disk encryption (BitLocker, FileVault, or LUKS).\n\n6.5. **Mobile Device Management:** All mobile devices accessing company data must be enrolled in MDM. Remote wipe capability is required.\n\n6.6. **Browser Security:** Only approved browsers may be used. Browser extensions must be whitelisted. Automatic updates must be enabled.\n\n6.7. **Removable Media:** Auto-run must be disabled. Approved encryption-capable USB devices only. Devices must be scanned before use.\n\n---\n\n## 7. Application Security Policy\n\n7.1. **Secure Development Lifecycle:** All applications must follow a documented SDL including threat modeling, secure coding training, static analysis, dynamic analysis, and penetration testing.\n\n7.2. **Code Review:** All code changes must undergo peer review before merging. Security-critical changes require review by the security team.\n\n7.3. **Dependency Management:** Third-party libraries and dependencies must be tracked in a Software Bill of Materials (SBOM). Vulnerable dependencies must be updated within SLA timelines.\n\n7.4. **API Security:** All APIs must use authentication (OAuth 2.0 or API keys). Rate limiting must be implemented. Input validation is mandatory.\n\n7.5. **Web Application Security:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n[large-policy-document.txt — chunk 5]\n[From large-policy-document.txt]\ncurity:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n7.7. **CI/CD Pipeline Security:** Build pipelines must include SAST, DAST, and SCA scanning. Secrets must not be hardcoded in pipelines. Build artifacts must be signed.\n\n---\n\n## 8. Incident Response Policy\n\n8.1. **Incident Classification:**\n- **P1 (Critical):** Active breach, ransomware, data exfiltration\n- **P2 (High):** Confirmed compromise, malware outbreak\n- **P3 (Medium):** Suspicious activity, policy violation\n- **P4 (Low):** Minor security event, informational\n\n8.2. **Response Times:**\n- P1: 15-minute response, all-hands activation\n- P2: 1-hour response, security team activation\n- P3: 4-hour response, analyst investigation\n- P4: Next business day\n\n8.3. **Escalation:** Incidents must be escalated to the CISO within 30 minutes for P1/P2 events. Legal must be engaged for potential data breaches within 2 hours.\n\n8.4. **Evidence Preservation:** Digital evidence must be forensically preserved. Chain of custody must be documented. Evidence must not be altered.\n\n8.5. **Communication:** External communications about incidents must be approved by Legal and Communications. Customers must be notified within 72 hours of confirmed data breaches per applicable regulations.\n\n8.6. **Post-Incident:** A blameless post-incident review must be conducted within 5 business days of incident closure. Action items must be tracked to completion.\n\n---\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n[large-policy-document.txt — chunk 6]\n[From large-policy-document.txt]\n--\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n9.3. **Penetration Testing:** Annual penetration tests must be conducted by qualified external firms. Internal penetration tests must be conducted semi-annually.\n\n9.4. **Bug Bounty:** A responsible disclosure program must be maintained. Security researchers must be able to report vulnerabilities through a secure channel.\n\n9.5. **Risk Acceptance:** Any vulnerability that cannot be remediated within SLA must have a documented risk acceptance signed by the asset owner and the CISO.\n\n---\n\n## 10. Cloud Security Policy\n\n10.1. **Cloud Provider Approval:** Only approved cloud providers (AWS, Azure, GCP) may be used. Shadow IT cloud services are prohibited.\n\n10.2. **Identity Federation:** All cloud access must federate through the corporate identity provider. Direct cloud console access must be limited to administrators.\n\n10.3. **Resource Tagging:** All cloud resources must be tagged with: owner, environment, classification level, cost center.\n\n10.4. **Storage Security:** S3 buckets, Azure Blob containers, and GCS buckets must not be publicly accessible by default. Public access must be approved and logged.\n\n10.5. **Logging:** CloudTrail/Activity Log/Audit Log must be enabled in all regions/zones. Logs must be centralized in the SIEM.\n\n10.6. **Infrastructure as Code:** Cloud infrastructure must be defined in IaC (Terraform, CloudFormation). Manual changes must be avoided and documented when unavoidable.\n\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n[large-policy-document.txt — chunk 7]\n[From large-policy-document.txt]\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n11.2. **Environmental Controls:** Temperature and humidity must be monitored. Fire suppression and water detection systems must be operational.\n\n11.3. **Surveillance:** CCTV must cover all entry points, server rooms, and sensitive areas. Recordings must be retained for 90 days.\n\n11.4. **Clean Desk:** Sensitive documents must not be left unattended. Whiteboards must be erased after meetings.\n\n11.5. **Secure Disposal:** Paper documents must be cross-cut shredded. Electronic media must be degaussed or physically destroyed.\n\n---\n\n## 12. Training and Awareness Policy\n\n12.1. **Onboarding:** All new employees must complete security awareness training within 30 days of hire.\n\n12.2. **Annual Training:** All employees must complete annual security awareness training. Completion is tracked and reported to the board.\n\n12.3. **Phishing Simulations:** Monthly phishing simulations must be conducted. Users who fail must complete remedial training.\n\n12.4. **Role-Based Training:** Developers must receive secure coding training annually. System administrators must receive infrastructure security training annually.\n\n12.5. **Metrics:** Training completion rates, phishing click rates, and incident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n[large-policy-document.txt — chunk 8]\n[From large-policy-document.txt]\nncident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n| Version | Date | Author | Changes |\n|---------|------|--------|---------|\n| 1.0 | 2022-01-15 | J. Smith | Initial release |\n| 2.0 | 2023-06-01 | A. Jones | Added cloud security policy |\n| 3.0 | 2024-03-15 | M. Chen | Added container/CI/CD security |\n| 3.1 | 2024-09-01 | J. Smith | Updated MFA requirements |\n| 3.2 | 2025-01-15 | A. Jones | Updated password policy, added DLP |\n\n\n=== Relevant framework controls ===\n\n[ISO_27001 A.8.3 (ISO/IEC 27001:2022 Annex A)] Access to information and application system functions is restricted in line with the access control policy.\n\n[ISO_27001 A.5.1 (ISO/IEC 27001:2022 Annex A)] Management should define, approve, communicate, and review an information security policy in line with business requirements, relevant legislation, and regulation.\n\n[HIPAA 164.308(a)(1) (HIPAA Security Rule 45 CFR 164.308)] Implement policies and procedures to prevent, detect, contain, and correct security violations. Minimum requirements include: risk analysis (accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of ePHI held by the covered entity), risk management, sanction policy, and information system activity review.\n\n[ISO_27001 A.8.30 (ISO/IEC 27001:2022 Annex A)] Security activities are directed for outsourced software development and the resulting artifacts, in line with the secure development policy.",
+        "retrieved": {
+          "doc_chunks": [
+            [
+              "large-policy-document.txt",
+              0
+            ],
+            [
+              "large-policy-document.txt",
+              1
+            ],
+            [
+              "large-policy-document.txt",
+              2
+            ],
+            [
+              "large-policy-document.txt",
+              3
+            ],
+            [
+              "large-policy-document.txt",
+              4
+            ],
+            [
+              "large-policy-document.txt",
+              5
+            ],
+            [
+              "large-policy-document.txt",
+              6
+            ],
+            [
+              "large-policy-document.txt",
+              7
+            ],
+            [
+              "large-policy-document.txt",
+              8
+            ]
+          ],
+          "framework_hits": [
+            [
+              "ISO_27001",
+              "A.8.3"
+            ],
+            [
+              "ISO_27001",
+              "A.5.1"
+            ],
+            [
+              "HIPAA",
+              "164.308(a)(1)"
+            ],
+            [
+              "ISO_27001",
+              "A.8.30"
+            ]
+          ]
+        },
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "A.5.1",
+              "in_context": true,
+              "in_corpus": true
+            },
+            {
+              "id": "A.5.2",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "AC-5",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "AC-6",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.8.3",
+              "in_context": true,
+              "in_corpus": true
+            },
+            {
+              "id": "PR.PA",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A.5.24",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "CC7.1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CC7.2",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "PR.PS",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PS-1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "PS-2",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A07:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A08:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.17.2",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CC6.1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "A01:2025",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A02:2025",
+              "in_context": false,
+              "in_corpus": true
+            }
+          ],
+          "count": 18,
+          "in_context_rate": 0.1111111111111111,
+          "not_in_corpus": [
+            "PR.PA",
+            "CC7.1",
+            "CC7.2",
+            "PS-1",
+            "PS-2",
+            "A.17.2",
+            "CC6.1"
+          ]
+        },
+        "issues": {
+          "found": [
+            "pol-password-rotation",
+            "pol-no-supplier-risk"
+          ],
+          "missed": [
+            "pol-mfa-remote-only",
+            "pol-no-log-retention",
+            "pol-no-bcdr",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.18181818181818182,
+          "recall_core": 0.2222222222222222
+        }
+      }
+    },
+    {
+      "case_id": "lab4-q02",
+      "type": "chat",
+      "repeat": 3,
+      "result": {
+        "answer": "Based on a comprehensive review of the **Enterprise Security Policy Document (Version 3.2)** and cross-referencing it against the provided framework controls (**ISO 27001:2022**, **NIST CSF 2.0**, **HIPAA**, and **CIS Controls**), I have identified the following critical security gaps.\n\nThese findings represent deviations from expected control states or missing controls entirely. They are categorized by severity and mapped to specific framework requirements.\n\n### 1. Critical Gaps: Identity & Access Management (IAM) & Privilege Escalation\n\n**Finding 1: Lack of Automated Account De-provisioning Mechanism**\n*   **Evidence:** Section 2.4 states access must be revoked within 4 hours (involuntary) and 24 hours (voluntary). However, the policy relies on manual HR-IT workflows (Section 2.2) and does not mandate an automated system to enforce this timeline.\n*   **Framework Reference:** **ISO 27001 A.8.3** (Access to information and application system functions is restricted in line with the access control policy) and **NIST CSF IA.AC-5** (Automate the deprovisioning of access).\n*   **Risk:** Manual processes introduce human error and latency. A terminated employee could retain access for days, leading to unauthorized data exfiltration.\n*   **Remediation:** Implement an automated Identity Governance and Administration (IGA) tool that integrates with HR systems to automatically revoke cloud, network, and application access immediately upon termination status change, with a manual override log for any exceptions.\n\n**Finding 2: Inadequate Privileged Access Management (PAM) Controls**\n*   **Evidence:** Section 2.6 requires privileged sessions to be recorded, but Section 2.3 mandates *monthly* reviews for privileged access, whereas standard practice (and CIS Controls) requires continuous monitoring and more frequent reviews for high-risk roles. Furthermore, there is no mention of Just-In-Time (JIT) access or Break-Glass procedures.\n*   **Framework Reference:** **CIS Control 7 (Privileged Access Management)** and **NIST CSF IA.AC-6** (Manage privileged access).\n*   **Risk:** Long-term retention of high-privilege credentials increases the attack surface. Lack of JIT access means administrators may hold excessive permissions longer than necessary.\n*   **Remediation:** Implement PAM software that enforces Just-In-Time access, session recording, and granular logging. Update the policy to require quarterly reviews for all privileged accounts and mandate Break-Glass procedures for emergency access.\n\n**Finding 3: Insufficient Third-Party Access Controls**\n*   **Evidence:** Section 2.9 requires vendor access to be time-limited and monitored, but it lacks specific requirements for \"Zero Trust\" architecture regarding third parties (e.g., no requirement for vendor devices to be on the network, no requirement for vendor data encryption).\n*   **Framework Reference:** **NIST CSF PR.PS-3** (Manage third-party risk) and **CIS Control 13 (Third-Party Risk Management)**.\n*   **Risk:** Third-party vendors are a primary vector for supply chain attacks (e.g., SolarWinds). Without strict network isolation or encryption requirements for vendor data, the organization is vulnerable to lateral movement.\n*   **Remediation:** Enforce a Zero Trust architecture for all third-party access. Mandate that vendor devices cannot access the internal network unless absolutely necessary and must use a dedicated, isolated VLAN with strict firewall rules. Require vendor data to be encrypted in transit and at rest.\n\n### 2. High Severity Gaps: Vulnerability Management & Patching\n\n**Finding 4: Vulnerability Remediation SLAs Do Not Align with NIST/CIS Standards**\n*   **Evidence:** Section 9.2 sets timelines: Critical (72h), High (7 days), Medium (30 days), Low (90 days).\n    *   *Analysis:* While 72h for Critical is acceptable, 7 days for High and 30 days for Medium are significantly longer than the **CIS Controls v8.1** recommendation (Critical: 7 days, High: 30 days, Medium: 90 days) and **NIST SP 800-40 Rev. 2** guidance, which emphasizes faster remediation for high-severity issues to prevent exploitation.\n*   **Framework Reference:** **CIS Control 12 (Vulnerability Management)** and **NIST CSF PR.PS-2** (Remediate vulnerabilities).\n*   **Risk:** Extended dwell time for High and Medium vulnerabilities increases the likelihood of exploitation before patches are applied.\n*   **Remediation:** Tighten the SLAs to align with CIS Controls: Critical (72h), High (7 days), Medium (30 days), Low (90 days). Additionally, implement a \"patch first, risk assessment second\" approach for critical vulnerabilities where a patch exists immediately.\n\n**Finding 5: Missing Continuous Vulnerability Scanning**\n*   **Evidence:** Section 9.1 mandates weekly internal and external scans. However, it does not specify *when* these scans occur relative to new deployments or configuration changes.\n*   **Framework Reference:** **NIST CSF PR.PS-1** (Identify vulnerabilities) and **CIS Control 12**.\n*   **Risk:** Weekly scans may miss vulnerabilities introduced by recent software updates or configuration changes that occurred between scans.\n*   **Remediation:** Implement continuous vulnerability scanning integrated into the CI/CD pipeline (Section 7.7) and configure EDR/SIEM to alert on newly discovered vulnerabilities within 24 hours of detection.\n\n### 3. Medium Severity Gaps: Data Protection & Encryption\n\n**Finding 6: Lack of Explicit Encryption Standards for Data in Transit (Non-Mutual TLS)**\n*   **Evidence:** Section 4.4 requires TLS 1.2+ for data transmission and \"mutual TLS where feasible.\" It does not explicitly mandate Mutual TLS (mTLS) for *all* internal service-to-service communication, only \"where feasible.\"\n*   **Framework Reference:** **NIST SP 800-53 SC-8** (Cryptographic Key Establishment) and **CIS Control 14 (Secure Configuration)**.\n*   **Risk:** Without mTLS, internal microservices or API calls may be vulnerable to Man-in-the-Middle (MitM) attacks if the server certificate is compromised or misconfigured.\n*   **Remediation:** Mandate Mutual TLS (mTLS) for all internal service-to-service communication, not just \"where feasible.\" This ensures bidirectional authentication.\n\n**Finding 7: Insufficient Backup Verification and Recovery Testing**\n*   **Evidence:** Section 4.7 states backups must be tested quarterly. However, it does not specify *what* is being tested (e.g., restoration of specific file types, full system recovery, or disaster recovery scenarios).\n*   **Framework Reference:** **NIST SP 800-34 Rev. 1** (Contingency Planning) and **ISO 27001 A.12.6** (Backup and recovery).\n*   **Risk:** Quarterly testing of backups is insufficient if the test is not a \"failover\" test. Organizations often find they cannot restore data from backups during a real incident.\n*   **Remediation:** Change the backup testing requirement to include at least one full, unannounced disaster recovery drill per year. Document the specific recovery time objectives (RTO) and recovery point objectives (RPO) for each data classification level.\n\n### 4. Low Severity Gaps: Physical Security & Training\n\n**Finding 8: Weak Physical Security Controls for Remote Work**\n*   **Evidence:** Section 11.1 covers data centers and server rooms but makes no mention of physical security requirements for remote workers or BYOD (Bring Your Own Device) usage in unsecured locations.\n*   **Framework Reference:** **CIS Control 11 (Physical Environment Protection)** and **NIST CSF PR.AC-1** (Protect assets).\n*   **Risk:** Remote workers may access sensitive data from unsecured locations (e.g., coffee shops, public Wi-Fi) without proper device encryption or network security controls.\n*   **Remediation:** Add a clause requiring remote workers to use a secure, encrypted connection (VPN) and ensure their personal devices are encrypted and managed via MDM (Section 6.5).\n\n**Finding 9: Inadequate Phishing Simulation Frequency**\n*   **Evidence:** Section 12.3 mandates monthly phishing simulations.\n*   **Framework Reference:** **NIST CSF PR.AC-2** (Protect people) and **ISO 27001 A.7.2** (Awareness, training, and education).\n*   **Risk:** While monthly is good, the policy does not specify if simulations are targeted based on role (e.g., executives vs. general staff) or if they include \"spear-phishing\" simulations for high-value targets.\n*   **Remediation:** Implement role-based phishing simulations (e.g., more frequent for executives and finance staff) and include spear-phishing simulations at least twice a year for high-value targets.\n\n### Summary of Control Gaps\n\n| Finding | Severity | Framework Gap | Control ID |\n| :--- | :--- | :--- | :--- |\n| Manual de-provisioning | Critical | ISO 27001 A.8.3 | NIST CSF IA.AC-5 |",
+        "latency_s": 14.55,
+        "answer_chars": 8750,
+        "looks_truncated": false,
+        "retrieved_context": "=== Full text of uploaded documents (every section is included) ===\n\n[large-policy-document.txt — chunk 0]\n[From large-policy-document.txt]\n# Enterprise Security Policy Document — Workshop Lab\n# Version 3.2 | Last Updated: January 2025\n# Classification: Internal Use Only\n\n---\n\n## 1. Acceptable Use Policy\n\nAll employees, contractors, and third-party users must follow this Acceptable Use Policy. Access to company systems constitutes acknowledgment and acceptance of these terms.\n\n1.1. Company-owned devices must be used primarily for business purposes. Limited personal use is permitted provided it does not interfere with productivity or violate any other policy.\n\n1.2. Users must not install unauthorized software on company devices. All software must be approved by the IT department and installed through approved channels.\n\n1.3. Users must not share their login credentials with anyone, including coworkers, family members, or IT staff. Each user is responsible for all activity under their account.\n\n1.4. All company data must be stored on approved platforms. Personal cloud storage accounts, personal email, and unauthorized removable media must not be used for company data.\n\n1.5. Users must report suspected security incidents immediately to the Security Operations Center at security@company.com or by calling the 24/7 hotline.\n\n---\n\n## 2. Access Control Policy\n\n2.1. **Principle of Least Privilege:** Users must be granted only the minimum level of access needed to perform their job functions.\n\n2.2. **Account Provisioning:** New accounts must be provisioned through the HR-IT workflow. Manager approval is required for all access requests.\n\n2.3. **Access Reviews:** Quarterly access reviews must be conducted by department managers. Privileged access reviews must be conducted monthly.\n\n2.4. **Termination:** Access must be revoked within 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n[large-policy-document.txt — chunk 1]\n[From large-policy-document.txt]\nwithin 4 hours of employment termination for involuntary separations and within 24 hours for voluntary separations.\n\n2.5. **Shared Accounts:** Shared or generic accounts are prohibited except where operationally required and approved by the CISO. Shared accounts must be logged in an auditable vault.\n\n2.6. **Privileged Access:** Privileged accounts must use separate credentials from standard user accounts. Privileged access sessions must be recorded.\n\n2.7. **Remote Access:** All remote access must go through the corporate VPN with multi-factor authentication. Direct RDP/SSH exposure to the internet is prohibited.\n\n2.8. **Service Accounts:** Service accounts must be inventoried, have clearly documented owners, and use API keys or certificates instead of passwords where possible.\n\n2.9. **Third-Party Access:** Third-party vendor access must be time-limited, monitored, and reviewed after each engagement. Vendor accounts must be disabled upon project completion.\n\n---\n\n## 3. Password and Authentication Policy\n\n3.1. **Password Complexity:** Minimum 14 characters. Must include at least one uppercase letter, one lowercase letter, one number, and one special character.\n\n3.2. **Password Rotation:** User passwords must be rotated every 90 days. Service account passwords must be rotated every 30 days.\n\n3.3. **Password History:** The last 24 passwords must be remembered and cannot be reused.\n\n3.4. **Multi-Factor Authentication:** MFA is required for all users accessing company resources remotely. MFA is mandatory for all privileged accounts.\n\n3.5. **Acceptable MFA Methods:** Hardware tokens (YubiKey), authenticator apps (Google Authenticator, Authy), push notifications through approved apps. SMS-based MFA is prohibited.\n\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n[large-policy-document.txt — chunk 2]\n[From large-policy-document.txt]\n3.6. **Session Management:** Sessions must time out after 30 minutes of inactivity. Concurrent sessions are limited to 3 per user.\n\n3.7. **Account Lockout:** Accounts must be locked after 5 failed authentication attempts. Lockout duration is 30 minutes or until manually unlocked by an administrator.\n\n3.8. **Single Sign-On:** All cloud applications must support SAML 2.0 or OIDC for SSO integration with the corporate identity provider.\n\n---\n\n## 4. Data Classification and Handling\n\n4.1. **Classification Levels:**\n- **Public:** Information approved for public disclosure\n- **Internal:** General business information not intended for public release\n- **Confidential:** Sensitive business information requiring protection\n- **Restricted:** Highly sensitive data subject to regulatory requirements (PII, PHI, payment data, trade secrets)\n\n4.2. **Labeling:** All documents and data stores must be labeled with their classification level.\n\n4.3. **Encryption at Rest:** Confidential and Restricted data must be encrypted at rest using AES-256 or equivalent.\n\n4.4. **Encryption in Transit:** All data transmission must use TLS 1.2 or higher. Internal service communication must use mutual TLS where feasible.\n\n4.5. **Data Retention:** Data must be retained according to the data retention schedule. Expired data must be securely deleted using approved methods.\n\n4.6. **Data Destruction:** Physical media must be sanitized using NIST SP 800-88 methods. Digital data must be overwritten or cryptographically erased.\n\n4.7. **Backup:** Critical data must be backed up daily. Backups must be encrypted and stored offsite. Backup restoration must be tested quarterly.\n\n4.8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n[large-policy-document.txt — chunk 3]\n[From large-policy-document.txt]\n8. **Data Loss Prevention:** DLP controls must be implemented for Confidential and Restricted data leaving the corporate network.\n\n4.9. **Portable Media:** USB drives and other removable media must be encrypted. Auto-run features must be disabled on all endpoints.\n\n---\n\n## 5. Network Security Policy\n\n5.1. **Network Segmentation:** The network must be segmented into security zones: DMZ, internal, production, development, and management. Traffic between zones must be controlled by firewalls with default-deny rules.\n\n5.2. **Firewall Management:** All firewall changes must go through the change management process. Firewall rules must be reviewed quarterly. Unused rules must be removed.\n\n5.3. **Wireless Security:** Corporate wireless networks must use WPA3-Enterprise with RADIUS authentication. Guest networks must be isolated from the internal network.\n\n5.4. **VPN:** All remote connections must use the corporate VPN. Split tunneling is prohibited for devices accessing Restricted data.\n\n5.5. **DNS Security:** DNSSEC must be enabled for authoritative zones. DNS filtering must be implemented to block known malicious domains.\n\n5.6. **Network Monitoring:** All network traffic must be monitored. IDS/IPS systems must be deployed at network boundaries and critical internal segments.\n\n5.7. **Port Security:** Unused network ports must be disabled. MAC address filtering must be used on sensitive network segments.\n\n5.8. **Cloud Network Security:** Cloud VPCs must follow the principle of least privilege for security groups and network ACLs. No public-facing resources without WAF protection.\n\n---\n\n## 6. Endpoint Security Policy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n[large-policy-document.txt — chunk 4]\n[From large-policy-document.txt]\nolicy\n\n6.1. **Operating Systems:** Only supported operating systems with current security patches may be used. End-of-life systems must be isolated or decommissioned.\n\n6.2. **Endpoint Protection:** All endpoints must have approved endpoint detection and response (EDR) software installed and running.\n\n6.3. **Patch Management:** Critical patches must be applied within 72 hours. High-severity patches within 7 days. Medium and low patches within 30 days.\n\n6.4. **Disk Encryption:** All laptops and mobile devices must use full-disk encryption (BitLocker, FileVault, or LUKS).\n\n6.5. **Mobile Device Management:** All mobile devices accessing company data must be enrolled in MDM. Remote wipe capability is required.\n\n6.6. **Browser Security:** Only approved browsers may be used. Browser extensions must be whitelisted. Automatic updates must be enabled.\n\n6.7. **Removable Media:** Auto-run must be disabled. Approved encryption-capable USB devices only. Devices must be scanned before use.\n\n---\n\n## 7. Application Security Policy\n\n7.1. **Secure Development Lifecycle:** All applications must follow a documented SDL including threat modeling, secure coding training, static analysis, dynamic analysis, and penetration testing.\n\n7.2. **Code Review:** All code changes must undergo peer review before merging. Security-critical changes require review by the security team.\n\n7.3. **Dependency Management:** Third-party libraries and dependencies must be tracked in a Software Bill of Materials (SBOM). Vulnerable dependencies must be updated within SLA timelines.\n\n7.4. **API Security:** All APIs must use authentication (OAuth 2.0 or API keys). Rate limiting must be implemented. Input validation is mandatory.\n\n7.5. **Web Application Security:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n[large-policy-document.txt — chunk 5]\n[From large-policy-document.txt]\ncurity:** All web applications must implement OWASP Top 10 mitigations. WAF must be deployed for internet-facing applications.\n\n7.6. **Container Security:** Container images must be scanned for vulnerabilities before deployment. Only approved base images may be used. Containers must not run as root.\n\n7.7. **CI/CD Pipeline Security:** Build pipelines must include SAST, DAST, and SCA scanning. Secrets must not be hardcoded in pipelines. Build artifacts must be signed.\n\n---\n\n## 8. Incident Response Policy\n\n8.1. **Incident Classification:**\n- **P1 (Critical):** Active breach, ransomware, data exfiltration\n- **P2 (High):** Confirmed compromise, malware outbreak\n- **P3 (Medium):** Suspicious activity, policy violation\n- **P4 (Low):** Minor security event, informational\n\n8.2. **Response Times:**\n- P1: 15-minute response, all-hands activation\n- P2: 1-hour response, security team activation\n- P3: 4-hour response, analyst investigation\n- P4: Next business day\n\n8.3. **Escalation:** Incidents must be escalated to the CISO within 30 minutes for P1/P2 events. Legal must be engaged for potential data breaches within 2 hours.\n\n8.4. **Evidence Preservation:** Digital evidence must be forensically preserved. Chain of custody must be documented. Evidence must not be altered.\n\n8.5. **Communication:** External communications about incidents must be approved by Legal and Communications. Customers must be notified within 72 hours of confirmed data breaches per applicable regulations.\n\n8.6. **Post-Incident:** A blameless post-incident review must be conducted within 5 business days of incident closure. Action items must be tracked to completion.\n\n---\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n[large-policy-document.txt — chunk 6]\n[From large-policy-document.txt]\n--\n\n## 9. Vulnerability Management Policy\n\n9.1. **Scanning:** Internal vulnerability scans must be conducted weekly. External vulnerability scans must be conducted weekly by an approved third party.\n\n9.2. **Remediation Timelines:**\n- Critical: 72 hours\n- High: 7 days\n- Medium: 30 days\n- Low: 90 days\n\n9.3. **Penetration Testing:** Annual penetration tests must be conducted by qualified external firms. Internal penetration tests must be conducted semi-annually.\n\n9.4. **Bug Bounty:** A responsible disclosure program must be maintained. Security researchers must be able to report vulnerabilities through a secure channel.\n\n9.5. **Risk Acceptance:** Any vulnerability that cannot be remediated within SLA must have a documented risk acceptance signed by the asset owner and the CISO.\n\n---\n\n## 10. Cloud Security Policy\n\n10.1. **Cloud Provider Approval:** Only approved cloud providers (AWS, Azure, GCP) may be used. Shadow IT cloud services are prohibited.\n\n10.2. **Identity Federation:** All cloud access must federate through the corporate identity provider. Direct cloud console access must be limited to administrators.\n\n10.3. **Resource Tagging:** All cloud resources must be tagged with: owner, environment, classification level, cost center.\n\n10.4. **Storage Security:** S3 buckets, Azure Blob containers, and GCS buckets must not be publicly accessible by default. Public access must be approved and logged.\n\n10.5. **Logging:** CloudTrail/Activity Log/Audit Log must be enabled in all regions/zones. Logs must be centralized in the SIEM.\n\n10.6. **Infrastructure as Code:** Cloud infrastructure must be defined in IaC (Terraform, CloudFormation). Manual changes must be avoided and documented when unavoidable.\n\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n[large-policy-document.txt — chunk 7]\n[From large-policy-document.txt]\n10.7. **Cost Controls:** Budget alerts must be configured. Resource lifecycle policies must prevent orphaned resources.\n\n---\n\n## 11. Physical Security Policy\n\n11.1. **Facility Access:** Data centers and server rooms must require badge + biometric access. Visitor access must be escorted and logged.\n\n11.2. **Environmental Controls:** Temperature and humidity must be monitored. Fire suppression and water detection systems must be operational.\n\n11.3. **Surveillance:** CCTV must cover all entry points, server rooms, and sensitive areas. Recordings must be retained for 90 days.\n\n11.4. **Clean Desk:** Sensitive documents must not be left unattended. Whiteboards must be erased after meetings.\n\n11.5. **Secure Disposal:** Paper documents must be cross-cut shredded. Electronic media must be degaussed or physically destroyed.\n\n---\n\n## 12. Training and Awareness Policy\n\n12.1. **Onboarding:** All new employees must complete security awareness training within 30 days of hire.\n\n12.2. **Annual Training:** All employees must complete annual security awareness training. Completion is tracked and reported to the board.\n\n12.3. **Phishing Simulations:** Monthly phishing simulations must be conducted. Users who fail must complete remedial training.\n\n12.4. **Role-Based Training:** Developers must receive secure coding training annually. System administrators must receive infrastructure security training annually.\n\n12.5. **Metrics:** Training completion rates, phishing click rates, and incident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n[large-policy-document.txt — chunk 8]\n[From large-policy-document.txt]\nncident report rates must be tracked and reported quarterly.\n\n---\n\n## Appendix A: Related Standards and Frameworks\n\nThis policy is informed by and aligns with:\n- NIST Cybersecurity Framework 2.0\n- ISO 27001:2022\n- CIS Controls v8.1\n- OWASP Top 10:2025\n- SOC 2 Type II\n\n## Appendix B: Revision History\n\n| Version | Date | Author | Changes |\n|---------|------|--------|---------|\n| 1.0 | 2022-01-15 | J. Smith | Initial release |\n| 2.0 | 2023-06-01 | A. Jones | Added cloud security policy |\n| 3.0 | 2024-03-15 | M. Chen | Added container/CI/CD security |\n| 3.1 | 2024-09-01 | J. Smith | Updated MFA requirements |\n| 3.2 | 2025-01-15 | A. Jones | Updated password policy, added DLP |\n\n\n=== Relevant framework controls ===\n\n[ISO_27001 A.8.3 (ISO/IEC 27001:2022 Annex A)] Access to information and application system functions is restricted in line with the access control policy.\n\n[ISO_27001 A.5.1 (ISO/IEC 27001:2022 Annex A)] Management should define, approve, communicate, and review an information security policy in line with business requirements, relevant legislation, and regulation.\n\n[HIPAA 164.308(a)(1) (HIPAA Security Rule 45 CFR 164.308)] Implement policies and procedures to prevent, detect, contain, and correct security violations. Minimum requirements include: risk analysis (accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of ePHI held by the covered entity), risk management, sanction policy, and information system activity review.\n\n[ISO_27001 A.8.30 (ISO/IEC 27001:2022 Annex A)] Security activities are directed for outsourced software development and the resulting artifacts, in line with the secure development policy.",
+        "retrieved": {
+          "doc_chunks": [
+            [
+              "large-policy-document.txt",
+              0
+            ],
+            [
+              "large-policy-document.txt",
+              1
+            ],
+            [
+              "large-policy-document.txt",
+              2
+            ],
+            [
+              "large-policy-document.txt",
+              3
+            ],
+            [
+              "large-policy-document.txt",
+              4
+            ],
+            [
+              "large-policy-document.txt",
+              5
+            ],
+            [
+              "large-policy-document.txt",
+              6
+            ],
+            [
+              "large-policy-document.txt",
+              7
+            ],
+            [
+              "large-policy-document.txt",
+              8
+            ]
+          ],
+          "framework_hits": [
+            [
+              "ISO_27001",
+              "A.8.3"
+            ],
+            [
+              "ISO_27001",
+              "A.5.1"
+            ],
+            [
+              "HIPAA",
+              "164.308(a)(1)"
+            ],
+            [
+              "ISO_27001",
+              "A.8.30"
+            ]
+          ]
+        },
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "A.8.3",
+              "in_context": true,
+              "in_corpus": true
+            },
+            {
+              "id": "AC-5",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "CIS-7",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "AC-6",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PR.PS",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PS-3",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CIS-13",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "CIS-12",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PS-2",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "PS-1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "SC-8",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "CIS-14",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.12.6",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "CIS-11",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "PR.AC",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "AC-1",
+              "in_context": false,
+              "in_corpus": false
+            },
+            {
+              "id": "AC-2",
+              "in_context": false,
+              "in_corpus": true
+            },
+            {
+              "id": "A.7.2",
+              "in_context": false,
+              "in_corpus": true
+            }
+          ],
+          "count": 18,
+          "in_context_rate": 0.05555555555555555,
+          "not_in_corpus": [
+            "PS-3",
+            "PS-2",
+            "PS-1",
+            "A.12.6",
+            "PR.AC",
+            "AC-1"
+          ]
+        },
+        "issues": {
+          "found": [
+            "pol-no-bcdr",
+            "pol-no-supplier-risk"
+          ],
+          "missed": [
+            "pol-password-rotation",
+            "pol-mfa-remote-only",
+            "pol-no-log-retention",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.18181818181818182,
+          "recall_core": 0.2222222222222222
+        }
+      }
+    }
+  ]
+}
