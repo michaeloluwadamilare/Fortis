@@ -14,7 +14,8 @@
       "backend_wheel": "cuda"
     },
     "warmup_s": 2.1,
-    "finished_utc": "2026-12-16T23:58:43+00:00"
+    "finished_utc": "2026-12-16T23:58:43+00:00",
+    "rescored": "2026-12-17T00:20:49+00:00 with lab_v1 (f3c4031ab5db)"
   },
   "results": [
     {
@@ -4686,10 +4687,23 @@
           ]
         },
         "issues": {
-          "found": [],
-          "missed": [],
-          "recall": null,
-          "recall_core": null
+          "found": [
+            "pol-mfa-remote-only",
+            "pol-no-governance"
+          ],
+          "missed": [
+            "pol-password-rotation",
+            "pol-no-log-retention",
+            "pol-no-bcdr",
+            "pol-no-supplier-risk",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.18181818181818182,
+          "recall_core": 0.2222222222222222
         }
       }
     },
@@ -4834,10 +4848,23 @@
           ]
         },
         "issues": {
-          "found": [],
-          "missed": [],
-          "recall": null,
-          "recall_core": null
+          "found": [
+            "pol-mfa-remote-only",
+            "pol-no-bcdr",
+            "pol-no-supplier-risk",
+            "pol-retention-undefined"
+          ],
+          "missed": [
+            "pol-password-rotation",
+            "pol-no-log-retention",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.36363636363636365,
+          "recall_core": 0.4444444444444444
         }
       }
     },
@@ -4973,10 +5000,23 @@
           ]
         },
         "issues": {
-          "found": [],
-          "missed": [],
-          "recall": null,
-          "recall_core": null
+          "found": [
+            "pol-mfa-remote-only",
+            "pol-no-supplier-risk",
+            "pol-no-governance"
+          ],
+          "missed": [
+            "pol-password-rotation",
+            "pol-no-log-retention",
+            "pol-no-bcdr",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.2727272727272727,
+          "recall_core": 0.3333333333333333
         }
       }
     },
@@ -5112,10 +5152,23 @@
           ]
         },
         "issues": {
-          "found": [],
-          "missed": [],
-          "recall": null,
-          "recall_core": null
+          "found": [
+            "pol-mfa-remote-only",
+            "pol-no-supplier-risk",
+            "pol-no-governance"
+          ],
+          "missed": [
+            "pol-password-rotation",
+            "pol-no-log-retention",
+            "pol-no-bcdr",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.2727272727272727,
+          "recall_core": 0.3333333333333333
         }
       }
     },
@@ -5257,10 +5310,23 @@
           ]
         },
         "issues": {
-          "found": [],
-          "missed": [],
-          "recall": null,
-          "recall_core": null
+          "found": [
+            "pol-mfa-remote-only",
+            "pol-no-supplier-risk",
+            "pol-no-key-management"
+          ],
+          "missed": [
+            "pol-password-rotation",
+            "pol-no-log-retention",
+            "pol-no-bcdr",
+            "pol-no-asset-inventory",
+            "pol-retention-undefined",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.2727272727272727,
+          "recall_core": 0.3333333333333333
         }
       }
     },
@@ -5395,10 +5461,23 @@
           ]
         },
         "issues": {
-          "found": [],
-          "missed": [],
-          "recall": null,
-          "recall_core": null
+          "found": [
+            "pol-no-bcdr",
+            "pol-no-supplier-risk"
+          ],
+          "missed": [
+            "pol-password-rotation",
+            "pol-mfa-remote-only",
+            "pol-no-log-retention",
+            "pol-no-asset-inventory",
+            "pol-no-key-management",
+            "pol-retention-undefined",
+            "pol-no-governance",
+            "pol-mac-filtering",
+            "pol-split-tunnel"
+          ],
+          "recall": 0.18181818181818182,
+          "recall_core": 0.2222222222222222
         }
       }
     },
