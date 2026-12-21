@@ -4,6 +4,8 @@
 
 # AI Cybersecurity Advisor — Desktop (Fortis)
 
+[![tests](https://github.com/michaeloluwadamilare/Fortis/actions/workflows/tests.yml/badge.svg)](https://github.com/michaeloluwadamilare/Fortis/actions/workflows/tests.yml)
+
 A fully local cybersecurity advisory **desktop app**. Upload any document
 (policy, config, code, log, architecture doc) and get a structured security
 analysis grounded in NIST CSF / OWASP Top 10 / CIS Controls, downloadable as
