@@ -79,6 +79,12 @@ def test_looks_truncated():
     assert not scoring.looks_truncated("| A | B |\n|---|---|\n| 1 | 2 |")
 
 
+def test_engine_notes_count_as_truncated():
+    from engine.llama_engine import CUT_OFF_NOTE, LOOP_NOTE
+    assert scoring.looks_truncated("Enforce TLS 1." + CUT_OFF_NOTE)
+    assert scoring.looks_truncated("Start. :2023:2023" + LOOP_NOTE)
+
+
 def test_mapping_validity_checks_existence_not_fit():
     findings = [
         {"title": "Weak crypto", "framework": "MITRE_ATTACK", "control_id": "T1203"},

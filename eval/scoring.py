@@ -104,8 +104,8 @@ def issue_recall(text: str, expected_issues: List[Dict]) -> Dict:
 def looks_truncated(text: str) -> bool:
     """Heuristic: a reply that stops without closing punctuation, a table row or a code fence."""
     t = text.rstrip()
-    if not t:
-        return True
+    if not t or re.search(r"\*Reply (cut off|stopped):", t[-120:]):
+        return True  # empty, or the engine's own cut-off / loop note
     if t.count("```") % 2 == 1:
         return True
     last_line = t.splitlines()[-1].strip()

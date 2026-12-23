@@ -30,6 +30,12 @@ _STATE: dict = {
 
 _STOP_TOKENS = ["<|im_end|>", "</think>"]
 
+_REST_OF_CONTEXT = -1  # llama-cpp: reply may use all context left after the prompt
+_LOOP_SPAN_CHARS = 600
+_LOOP_MAX_PERIOD = 200
+CUT_OFF_NOTE = "\n\n⚠️ *Reply cut off: it reached the model's context limit.*"
+LOOP_NOTE = "\n\n⚠️ *Reply stopped: the model started repeating itself.*"
+
 
 def current_model_path() -> Optional[str]:
     """Path of the model that should be used, or None if none is available.
@@ -312,6 +318,49 @@ def _complete(llm, messages, temperature, max_tokens, stream=False):
     )
 
 
+def is_looping(text: str) -> bool:
+    """True when the last _LOOP_SPAN_CHARS characters are one block of up to
+    _LOOP_MAX_PERIOD characters repeated (e.g. ':2023:2023:2023…')."""
+    if len(text) < _LOOP_SPAN_CHARS:
+        return False
+    span = text[-_LOOP_SPAN_CHARS:]
+    return any(span[p:] == span[:-p] for p in range(1, _LOOP_MAX_PERIOD + 1))
+
+
+def _reply_pieces(llm, messages, temperature, max_tokens):
+    """Streams reply text, stops a repetition loop, and ends with a note when
+    the reply was cut short."""
+    stream = _complete(llm, messages, temperature, max_tokens, stream=True)
+    text, checked, finish = "", 0, None
+    try:
+        for part in stream:
+            choice = part["choices"][0]
+            finish = choice.get("finish_reason") or finish
+            piece = choice.get("delta", {}).get("content") or ""
+            if "</think>" in piece:
+                piece = piece.split("</think>")[-1]
+            if not piece:
+                continue  # reasoning_content is never shown
+            text += piece
+            yield piece
+            if len(text) - checked >= 32:
+                checked = len(text)
+                if is_looping(text):
+                    finish = "loop"
+                    break
+    finally:
+        close = getattr(stream, "close", None)
+        if close:
+            close()  # stops generation when we broke out early
+    if finish == "length":
+        logger.warning("Reply truncated: hit the token limit (%d chars, max_tokens=%d, n_ctx=%d)",
+                       len(text), max_tokens, settings.n_ctx)
+        yield CUT_OFF_NOTE
+    elif finish == "loop":
+        logger.warning("Reply stopped: repetition loop after %d chars", len(text))
+        yield LOOP_NOTE
+
+
 async def chat(
     messages: List[Dict[str, str]],
     temperature: float = 0.2,
@@ -324,9 +373,11 @@ async def chat(
     # Resolve the default outside the executor closure: assigning to
     # max_tokens inside run() would make it a closure-local name and the
     # first read would raise UnboundLocalError.
-    limit = max_tokens if max_tokens is not None else (3072 if json_mode else 2048)
+    limit = max_tokens if max_tokens is not None else (3072 if json_mode else _REST_OF_CONTEXT)
 
     def run() -> str:
+        if not json_mode:
+            return _clean("".join(_reply_pieces(llm, messages, temperature, limit)))
         out = _complete(llm, messages, temperature, limit)
         choice = out["choices"][0]
         if choice.get("finish_reason") == "length":
@@ -338,10 +389,7 @@ async def chat(
                 limit, settings.n_ctx,
             )
         content = choice["message"].get("content", "") or ""
-        content = _clean(content)
-        if json_mode:
-            content = _extract_json_text(content)
-        return content
+        return _extract_json_text(_clean(content))
 
     return await loop.run_in_executor(None, run)
 
@@ -353,34 +401,39 @@ async def chat_stream(
     llm = _STATE["model"]
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue = asyncio.Queue()
+    cancelled = threading.Event()  # set when the reader goes away, so generation stops
+
+    def put(item):
+        try:
+            loop.call_soon_threadsafe(queue.put_nowait, item)
+        except RuntimeError:  # event loop already closed
+            cancelled.set()
 
     def run():
+        pieces = _reply_pieces(llm, messages, temperature, _REST_OF_CONTEXT)
         try:
-            stream = _complete(llm, messages, temperature, 2048, stream=True)
-            in_reasoning = False
-            for part in stream:
-                delta = part["choices"][0].get("delta", {})
-                piece = delta.get("content") or ""
-                reasoning = delta.get("reasoning_content") or ""
-                if piece and "</think>" in piece:
-                    piece = piece.split("</think>")[-1]
-                if piece:
-                    loop.call_soon_threadsafe(queue.put_nowait, ("t", piece))
-                elif reasoning and not in_reasoning:
-                    in_reasoning = True  # suppress reasoning from the UI stream
-            loop.call_soon_threadsafe(queue.put_nowait, ("done", ""))
+            for piece in pieces:
+                if cancelled.is_set():
+                    return
+                put(("t", piece))
+            put(("done", ""))
         except Exception as e:
-            loop.call_soon_threadsafe(queue.put_nowait, ("error", str(e)))
+            put(("error", str(e)))
+        finally:
+            pieces.close()
 
     threading.Thread(target=run, daemon=True).start()
-    while True:
-        kind, payload = await queue.get()
-        if kind == "t":
-            yield payload
-        elif kind == "error":
-            raise RuntimeError(payload)
-        else:
-            break
+    try:
+        while True:
+            kind, payload = await queue.get()
+            if kind == "t":
+                yield payload
+            elif kind == "error":
+                raise RuntimeError(payload)
+            else:
+                break
+    finally:
+        cancelled.set()
 
 
 def _is_cuda_oom_error(e: Exception) -> bool:

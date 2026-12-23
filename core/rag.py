@@ -54,7 +54,7 @@ _WHOLE_DOC_PATTERN = re.compile(
     r"\b(review|audit|assess)\w* (the |this |my )?(whole |entire |full )?(policy|policies|document|standard|procedure)",
     re.I,
 )
-_REPLY_RESERVE_TOKENS = 2048  # chat max_tokens
+_REPLY_RESERVE_TOKENS = 2048  # minimum room left for the reply
 _PROMPT_RESERVE_TOKENS = 1536  # persona, role preset, framework controls, question
 
 

@@ -72,6 +72,7 @@ async def condense_query(history: list, message: str, level: str = "standard") -
                 },
             ],
             temperature=0.0,
+            max_tokens=256,
         )
         query = _strip_quotes(reply or "")
         if not query or len(query) > 600:
