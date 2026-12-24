@@ -108,3 +108,24 @@ def test_whole_document_question_gets_no_index(monkeypatch):
     context = rag.build_context_block("eng-policy-index", "What are the biggest gaps in this policy?")
     assert "Full text of uploaded documents" in context
     assert grounding.INDEX_HEADER not in context
+
+
+def test_framework_too_big_for_the_budget_is_skipped_not_the_rest():
+    cost = {fw: sum(count_tokens(grounding.format_index_entry(h)) for h in vectorstore.list_framework_controls(fw))
+            for fw in grounding.INDEX_FRAMEWORKS}
+    assert cost["NIST_800-53"] > cost["CWE_TOP25"]
+    budget = count_tokens(grounding.INDEX_HEADER) + sum(cost.values()) - cost["NIST_800-53"]
+    _, index = grounding.select_controls("Is the app secure?", [], budget)
+    listed = {h["metadata"]["framework"] for h in index}
+    assert "NIST_800-53" not in listed and "CWE_TOP25" in listed
+
+
+def test_chat_controls_shrink_to_keep_room_for_the_reply(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "n_ctx", 8192)
+    assert rag._chat_framework_budget([]) == rag._FRAMEWORK_BUDGET_TOKENS
+    docs = [{"text": "x" * 4 * 1300}]
+    budget = rag._chat_framework_budget(docs)
+    assert budget < rag._FRAMEWORK_BUDGET_TOKENS
+    assert (1300 + budget) * rag._CONTEXT_UNDERCOUNT + rag._SYSTEM_AND_QUESTION_TOKENS <= 8192 - rag._CHAT_REPLY_FLOOR
+    assert rag._chat_framework_budget([{"text": "x" * 4 * 8000}]) == 400

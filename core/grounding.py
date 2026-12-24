@@ -77,7 +77,7 @@ def select_controls(
         entries = [h for h in vectorstore.list_framework_controls(fw) if _key(h) not in seen]
         cost = sum(count_tokens(format_index_entry(h)) for h in entries)
         if used + cost > budget_tokens:
-            break  # whole frameworks only, so a listed framework is complete
+            continue  # whole frameworks only, so a listed framework is complete
         index.extend(entries)
         seen.update(_key(h) for h in entries)
         used += cost

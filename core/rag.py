@@ -60,6 +60,9 @@ _WHOLE_DOC_PATTERN = re.compile(
 _REPLY_RESERVE_TOKENS = 2048  # minimum room left for the reply
 _PROMPT_RESERVE_TOKENS = 1536  # persona, role preset, framework controls, question
 _FRAMEWORK_BUDGET_TOKENS = 2000
+_CHAT_REPLY_FLOOR = 4096  # real tokens; the longest eval answer was 3,821
+_SYSTEM_AND_QUESTION_TOKENS = 700
+_CONTEXT_UNDERCOUNT = 1.3  # count_tokens undercounts control ID lists by about a third
 _FRAMEWORK_BUDGET_WHOLE_DOC = 750  # what the prompt reserve leaves after persona and question
 _WHOLE_DOC_INDEX: list = []  # no ID index: it steered policy answers towards generic framework gaps
 
@@ -116,8 +119,15 @@ def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0
             return _format_context(full, controls, complete=True)
         controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_WHOLE_DOC, _WHOLE_DOC_INDEX)
         return _format_context(user_hits, controls, complete=False, partial_gap_warning=True)
-    controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_TOKENS)
+    controls = grounding.select_controls(query, framework_hits, _chat_framework_budget(user_hits))
     return _format_context(user_hits, controls, complete=False)
+
+
+def _chat_framework_budget(user_hits) -> int:
+    """Shrinks the controls (mostly the ID index) so the reply keeps _CHAT_REPLY_FLOOR."""
+    docs = sum(count_tokens(h["text"]) for h in user_hits or [])
+    room = (settings.n_ctx - _CHAT_REPLY_FLOOR - _SYSTEM_AND_QUESTION_TOKENS) / _CONTEXT_UNDERCOUNT - docs
+    return max(400, min(_FRAMEWORK_BUDGET_TOKENS, int(room)))
 
 
 def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bool = False) -> str:
@@ -149,7 +159,6 @@ def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bo
 
 
 _LLM_HISTORY_WINDOW = 16  # messages sent to the model, regardless of archive size
-_CONTEXT_UNDERCOUNT = 1.3  # count_tokens undercounts control ID lists by about a third
 
 
 def _fit_history(history: List[Dict[str, str]], room: int) -> List[Dict[str, str]]:

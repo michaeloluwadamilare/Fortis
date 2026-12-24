@@ -375,3 +375,31 @@
   - `core/routers/chat.py`: if the answer part of a mixed message fails, the reply says "Could not answer the question: …" and the report is still made.
 - **Checked:** 3 new tests (history trimmed to fit and newest turns kept; short history unchanged; report still made when the answer fails). The trim and answer-failure tests fail without the fix. Full suite: 326 passed. Browser check after a server restart: the same mixed message on Notionwave gave the answer and then the report, with no context error in the log.
 - **Commit:** "Fit chat history to the context window"
+
+### 27. lab4-q03 reply still cut off: the ID index left too little room
+
+- **Date:** 2026-12-24
+- **Step:** Enhancement 3 follow-up (the cut-off left in Issue 22)
+- **Error:** In `enh3b-no-index-whole-doc`, run 1 of lab4-q03 ("What vulnerabilities are in this application?", code role) was cut off in its final table.
+- **Cause:** Counted with the real tokenizer: system prompt 493, document excerpts 1,252, controls 2,588, of which the ID index took 2,399. NIST 800-53 alone was 1,188 tokens of index (66 entries); CWE was 494. That left about 3,780 tokens for the reply, and run 1 needed 3,821. Other cases were close too: lab2-q03 used 3,236 of 3,312.
+- **Fix:**
+  - `core/rag.py`: chat controls shrink as the retrieved excerpts grow, so at least 4,096 real tokens stay free for the reply (the longest eval answer was 3,821). Budget = (`n_ctx` − 4,096 − 700 for system and question) ÷ 1.3 − excerpt tokens, between 400 and the old 2,000.
+  - `core/grounding.py`: a framework that doesn't fit the index budget is skipped and the next ones are still tried. Before, the index stopped at the first one that didn't fit. So NIST 800-53 is dropped and CWE kept. Reports share this rule.
+  - On the real lab4-q03 prompt: 3,183 tokens instead of about 4,410, reply room 5,009.
+- **Results** (`20261224-0212_enh3c-reply-floor` against `enh3b-no-index-whole-doc`, 45 runs each, 0 errors):
+
+  | Measure | Enh 3b | Enh 3c |
+  |---|---|---|
+  | Chat replies cut off | 1 | 0 |
+  | Mean chat latency | 11.6 s | 10.6 s |
+  | Chat citations in context | 479 of 486 (99%) | 446 of 453 (98%) |
+  | Citations per chat reply | 13.5 | 12.6 |
+  | Chat core recall | 0.74 | 0.76 |
+  | lab4-q03 core recall | 0.92 | 0.87 |
+  | Report mappings valid as written | 84 of 85 | 83 of 87 |
+  | Report mappings valid, final | 85 of 85 | 87 of 87 |
+
+  - The 9 runs whose prompts didn't change (lab1-q02, and lab4-q01 and q02, the whole-document questions) gave identical answers.
+  - The 4 invalid report IDs were all `CIS_BENCHMARKS CIS-13` in lab3-r02 (2 runs). The same mislabel appeared once each in Enh 3 and 3b. Report prompts change every run, so this can't be separated from noise. All were re-mapped.
+- **Checked:** 2 new tests (a framework too big for the budget is skipped, not the rest; chat controls shrink with the excerpts and keep the reply floor). Both fail without the change. Full suite: 328 passed.
+- **Commit:** "Keep room for the chat reply by shrinking the ID index"
