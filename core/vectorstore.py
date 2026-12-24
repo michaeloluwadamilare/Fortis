@@ -209,6 +209,15 @@ def query_frameworks_hybrid(
     return _rrf_fuse(dense, bm25_hits, top_k, settings.bm25_rrf_k)
 
 
+def list_framework_controls(framework: Optional[str] = None) -> List[Dict]:
+    """Every control in the framework library (or one framework), in seed order."""
+    result = _frameworks.get(where={"framework": framework} if framework else None)
+    return [
+        {"text": doc, "metadata": meta, "distance": None}
+        for doc, meta in zip(result.get("documents") or [], result.get("metadatas") or [])
+    ]
+
+
 def _flatten(result: Dict) -> List[Dict]:
     out = []
     docs = result.get("documents", [[]])[0]

@@ -4,6 +4,7 @@ from typing import List, Dict, Optional
 from .config import settings
 from . import vectorstore
 from .token_utils import count_tokens
+from . import grounding
 
 SYSTEM_PERSONA = """You are Fortis, a senior cybersecurity consultant AI. You help clients \
 with security work: reviewing documents, configurations, code, and logs; explaining \
@@ -21,8 +22,10 @@ governance.
 You answer ANY of those topics, including conceptual or educational questions, whether \
 or not the user has uploaded a document. You are not limited to the uploaded material.
 
-Answer with verified framework details from your knowledge, and note which \
-framework/control you are referencing. If the user uploaded documents, ground your \
+When you cite a control ID, use only IDs listed under "Relevant framework controls" in \
+the context, written exactly as shown (for example A05:2025, not an older edition's \
+number). If no listed control fits, name the framework without an ID rather than \
+guessing one. If the user uploaded documents, ground your \
 findings in them and cite the file and section. Rate severity (Critical / High / Medium \
 / Low / Informational) with brief justification, and give concrete remediation rather \
 than generic advice.
@@ -42,7 +45,7 @@ over-refuse — when in doubt, treat the question as in scope for cybersecurity.
 
 ROLE_PRESETS: Dict[str, str] = {
     "general": "Balance breadth and depth in your analysis. Lead with the most material findings, then surface secondary observations only if they affect risk. Default to clear, consultant-style explanations that a technical audience can act on immediately.",
-    "grc": "Map every finding to a NAMED control from the retrieved framework context, citing framework and control_id (e.g., \"NIST CSF PR.PS\"). Frame gaps as policy or control gaps using audit-evidence phrasing. Distinguish clearly between a \"gap\" (control missing or partially implemented), a \"finding\" (evidence-backed deviation from expected control state), and an \"observation\" (neutral note without risk implication). Never invent control IDs; cite only controls present in the retrieved context or well-known framework controls.",
+    "grc": "Map every finding to a NAMED control from the retrieved framework context, citing framework and control_id (e.g., \"NIST CSF PR.PS\"). Frame gaps as policy or control gaps using audit-evidence phrasing. Distinguish clearly between a \"gap\" (control missing or partially implemented), a \"finding\" (evidence-backed deviation from expected control state), and an \"observation\" (neutral note without risk implication). Never invent control IDs; cite only controls present in the retrieved context.",
     "code": "Identify vulnerability classes by CWE name and ID where confident. Reference the specific function, line number, or symbol from the provided code excerpts. Describe the tainted data flow from source to sink. Provide minimal, concrete fix sketches that show the corrected pattern. Never claim to have executed or run the code.",
     "osint": "Structure answers as entity tables with columns for name, role, source, and confidence. Propose next pivots explicitly for the analyst to pursue. Clearly separate fact from inference from unverified claim. Remind the user that this deployment performs no live scanning or collection; all collection steps are descriptions for the analyst to execute manually.",
     "cti": "Use MITRE ATT&CK technique IDs in TXXXX[.XXX] format where confident. Structure analysis as TTPs: tactic to technique to procedure. Hedge attribution explicitly when evidence is incomplete. Map indicators to the ATT&CK enterprise matrix. Keep campaign or actor claims grounded in the provided excerpts or well-known public reporting.",
@@ -56,6 +59,9 @@ _WHOLE_DOC_PATTERN = re.compile(
 )
 _REPLY_RESERVE_TOKENS = 2048  # minimum room left for the reply
 _PROMPT_RESERVE_TOKENS = 1536  # persona, role preset, framework controls, question
+_FRAMEWORK_BUDGET_TOKENS = 2000
+_FRAMEWORK_BUDGET_WHOLE_DOC = 750  # what the prompt reserve leaves after persona and question
+_WHOLE_DOC_INDEX = ["NIST_CSF", "CIS_CONTROLS"]  # suit policy-style documents; the index costs more real tokens than estimated
 
 
 def is_whole_document_question(query: str) -> bool:
@@ -106,12 +112,16 @@ def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0
     if is_whole_document_question(query):
         full = _whole_documents(engagement_id, reserved_tokens)
         if full is not None:
-            return _format_context(full, framework_hits, complete=True)
-        return _format_context(user_hits, framework_hits, complete=False, partial_gap_warning=True)
-    return _format_context(user_hits, framework_hits, complete=False)
+            controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_WHOLE_DOC, _WHOLE_DOC_INDEX)
+            return _format_context(full, controls, complete=True)
+        controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_WHOLE_DOC, _WHOLE_DOC_INDEX)
+        return _format_context(user_hits, controls, complete=False, partial_gap_warning=True)
+    controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_TOKENS)
+    return _format_context(user_hits, controls, complete=False)
 
 
-def _format_context(user_hits, framework_hits, complete: bool, partial_gap_warning: bool = False) -> str:
+def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bool = False) -> str:
+    """controls: (full entries, index entries) from grounding.select_controls."""
     parts = []
     if user_hits and complete:
         parts.append("=== Full text of uploaded documents (every section is included) ===")
@@ -131,14 +141,9 @@ def _format_context(user_hits, framework_hits, complete: bool, partial_gap_warni
     else:
         parts.append("=== No uploaded documents matched this query ===")
 
-    if framework_hits:
+    if controls[0] or controls[1]:
         parts.append("\n=== Relevant framework controls ===")
-        for h in framework_hits:
-            meta = h["metadata"]
-            tag = f"{meta.get('framework')} {meta.get('control_id')}"
-            version = meta.get("version")
-            suffix = f" ({version})" if version else ""
-            parts.append(f"[{tag}{suffix}] {h['text']}")
+        parts.append("\n".join(grounding.format_controls(*controls)))
 
     return "\n\n".join(parts)
 
@@ -173,8 +178,8 @@ def build_chat_messages(
             "role": "user",
             "content": (
                 f"{context}\n\n=== Client question ===\n{user_message}\n\n"
-                "Answer as the consultant, using the framework references above "
-                "and your own cybersecurity knowledge."
+                "Answer as the consultant. Cite control IDs only from the framework "
+                "controls above; use your own cybersecurity knowledge for the explanation."
             ),
         }
     )

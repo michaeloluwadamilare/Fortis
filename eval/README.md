@@ -33,7 +33,8 @@ Each fixture (a set of sample documents) gets a fresh engagement, deleted afterw
 | `citations_in_context` | Share of control IDs cited in the answer that appear in the retrieved context |
 | `citations_not_in_corpus` | Cited IDs that don't exist in the Fortis framework corpus |
 | `truncated` | Replies that look cut off (heuristic) |
-| `mapping_valid` | Reports: share of findings whose framework + control ID exists in the corpus |
+| `mapping_valid` | Reports: share of findings whose framework + control ID exists in the corpus, as the model wrote them |
+| `mapping_valid_final` | Reports: the same after the engine re-maps unknown IDs (`core/grounding.py`); `–` for runs before it |
 | `latency_s` | Wall-clock time of the API call |
 
 Limits: keyword matching can't judge correctness, so check answers by hand. `mapping_valid` checks that a control exists, not that it fits the finding. Retrieval is reproduced in the harness process with the same code and data, not captured from the server.

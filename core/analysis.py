@@ -28,7 +28,7 @@ from contextvars import ContextVar
 from datetime import datetime
 from typing import List, Dict, Optional, Tuple
 
-from . import vectorstore, store, progress
+from . import vectorstore, store, progress, grounding
 from .config import settings
 from engine import chat
 from .reports.schema import SecurityReport
@@ -81,6 +81,7 @@ not supported by the evidence.
 - If the material is entirely benign, it is valid to return zero findings and note that \
 in the executive summary.
 - Map to a framework control only when there's a clear match; otherwise use null.
+- control_id must be copied exactly from a [FRAMEWORK ID] label in the framework reference controls section (e.g. "A05:2025", never an older edition's ID). If no listed control fits, use null for both framework and control_id.
 - framework is the bare framework name only (e.g. "NIST_800-53"); put the control ID (e.g. "AC-3") in control_id.
 - evidence must quote or closely paraphrase the specific excerpt that triggered the finding.
 - diagram: include ONLY if the reviewed documents clearly describe a system architecture or \
@@ -152,6 +153,7 @@ Rules:
 one finding rather than repeating it.
 - Add remediation advice for every finding -- the map step did not include this.
 - Map to a framework control only when there's a clear match; otherwise use null.
+- control_id must be copied exactly from a [FRAMEWORK ID] label in the framework reference controls section (e.g. "A05:2025", never an older edition's ID). If no listed control fits, use null for both framework and control_id.
 - framework is the bare framework name only (e.g. "NIST_800-53"); put the control ID (e.g. "AC-3") in control_id.
 - diagram: include ONLY if the reviewed documents clearly describe a system architecture or \
 data flow. Must be a simple mermaid flowchart TD or flowchart LR block source (no fences \
@@ -180,21 +182,21 @@ def _batch_chunks(chunks: List[str], max_tokens: int) -> List[List[str]]:
     return batches
 
 
-def _framework_context_block() -> str:
-    seen: Dict[Tuple[str, str], Dict] = {}
-    for q in FRAMEWORK_PROBE_QUERIES:
-        for h in vectorstore.query_frameworks(q, top_k=2):
-            meta = h["metadata"]
-            seen[(meta["framework"], meta["control_id"])] = h
+_REPORT_FRAMEWORK_BUDGET_TOKENS = 1700
+_REPORT_REPLY_TOKENS = 3072  # json_mode max_tokens
+_REPORT_PROMPT_TOKENS = 900  # system prompt and engagement header
+_REPORT_INDEX_FRAMEWORKS = ["OWASP_TOP10", "CIS_CONTROLS", "NIST_800-53", "CWE_TOP25", "NIST_CSF"]
 
-    parts = ["=== Framework reference controls ==="]
-    for (_, _), h in sorted(seen.items()):
-        meta = h["metadata"]
-        tag = f"{meta.get('framework')} {meta.get('control_id')}"
-        version = meta.get("version")
-        suffix = f" ({version})" if version else ""
-        parts.append(f"[{tag}{suffix}] {h['text']}")
-    return "\n".join(parts)
+
+def _framework_context_block(content_tokens: int) -> str:
+    """Probe hits plus an ID + title index, within what the window leaves after the content."""
+    budget = max(400, min(
+        _REPORT_FRAMEWORK_BUDGET_TOKENS,
+        settings.n_ctx - _REPORT_REPLY_TOKENS - _REPORT_PROMPT_TOKENS - content_tokens,
+    ))
+    probe_hits = [h for q in FRAMEWORK_PROBE_QUERIES for h in vectorstore.query_frameworks(q, top_k=1)]
+    full, index = grounding.select_controls("", probe_hits, budget, _REPORT_INDEX_FRAMEWORKS)
+    return "\n".join(["=== Framework reference controls ==="] + grounding.format_controls(full, index))
 
 
 def _engagement_header(engagement_id: str) -> str:
@@ -292,15 +294,17 @@ def _parse_json_response(text: str) -> Dict:
 async def _generate_flat(engagement_id: str, focus_instructions: str) -> SecurityReport:
     filenames = vectorstore.list_engagement_files(engagement_id)
     parts = ["=== Uploaded document excerpts ==="]
+    chunks = []
     for filename in filenames:
         for i, chunk in enumerate(vectorstore.get_document_chunks(engagement_id, filename)):
             parts.append(f"[{filename} — chunk {i}]\n{chunk}")
+            chunks.append(chunk)
 
     user_content = (
         _engagement_header(engagement_id)
         + "\n\n".join(parts)
         + "\n\n"
-        + _framework_context_block()
+        + _framework_context_block(sum(_token_count(c) for c in chunks))
     )
     if focus_instructions:
         user_content += f"\n\n=== Additional client instructions ===\n{focus_instructions}"
@@ -367,7 +371,7 @@ async def _generate_map_reduce(engagement_id: str, focus_instructions: str) -> S
         "=== Candidate findings extracted from all batches ===\n"
         + json.dumps(all_candidate_findings, indent=2)
     )
-    reduce_parts.append(_framework_context_block())
+    reduce_parts.append(_framework_context_block(_token_count("\n\n".join(reduce_parts))))
     if focus_instructions:
         reduce_parts.append(f"=== Additional client instructions ===\n{focus_instructions}")
 
@@ -384,6 +388,10 @@ async def generate_security_report(engagement_id: str, focus_instructions: str =
     outcome = "ok"
     try:
         report = await _generate_security_report_inner(engagement_id, focus_instructions)
+        try:
+            calls.append({"stage": "grounding", "changes": grounding.ground_findings(report.findings)})
+        except Exception as e:  # a failed check must not lose the report
+            logger.warning("Control ID grounding skipped: %s", e)
     except Exception as e:
         outcome = f"error: {e}"
         progress.fail()

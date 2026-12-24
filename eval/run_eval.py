@@ -78,6 +78,7 @@ def _report_findings(engagement_id, since):
     path = max(paths, key=os.path.getmtime)
     with open(path, encoding="utf-8") as f:
         log = json.load(f)
+    grounding = next((c["changes"] for c in log.get("calls", []) if c.get("stage") == "grounding"), None)
     for call in reversed(log.get("calls", [])):
         try:
             data = _parse_json_response(call.get("raw") or "")
@@ -85,10 +86,10 @@ def _report_findings(engagement_id, since):
             continue
         if isinstance(data, dict) and "findings" in data:
             try:
-                return [f.model_dump() for f in SecurityReport.model_validate(data).findings], path
+                return [f.model_dump() for f in SecurityReport.model_validate(data).findings], path, grounding
             except Exception:
-                return data["findings"], path
-    return None, path
+                return data["findings"], path, grounding
+    return None, path, grounding
 
 
 def run_chat(client, case, engagement_id, retrieve, corpus_ids, issues):
@@ -123,7 +124,7 @@ def run_report(client, case, engagement_id, corpus_ids, issues):
     if r.status_code != 200:
         return {"error": f"HTTP {r.status_code}: {r.text[:300]}", "latency_s": round(latency, 2)}
     meta = r.json()
-    findings, raw_path = _report_findings(engagement_id, since)
+    findings, raw_path, grounding = _report_findings(engagement_id, since)
     if findings is None:
         return {"error": "report generated but findings could not be read from the raw log", "latency_s": round(latency, 2), "report": meta}
     return {
@@ -134,6 +135,9 @@ def run_report(client, case, engagement_id, corpus_ids, issues):
         "findings_count": len(findings),
         "severity": scoring.severity_spread(findings),
         "mappings": scoring.mapping_validity(findings, corpus_ids),
+        **({"grounding": grounding,
+            "mappings_final": scoring.mapping_validity(scoring.apply_grounding(findings, grounding), corpus_ids)}
+           if grounding is not None else {}),
         "issues": scoring.issue_recall(_findings_text(findings), issues),
     }
 
@@ -171,6 +175,7 @@ def summarise(results):
             "truncated": sum(1 for x in res if x.get("looks_truncated")),
             "findings": _mean([x.get("findings_count") for x in res]),
             "mapping_valid": _mean([x["mappings"]["valid_rate"] for x in res if "mappings" in x]),
+            "mapping_valid_final": _mean([x["mappings_final"]["valid_rate"] for x in res if "mappings_final" in x]),
         })
     return rows
 
@@ -225,7 +230,7 @@ def write_outputs(out_dir, meta, results, rows):
             w.writerow({**row, **manual.get(row["case_id"], {"manual_correctness_0_2": "", "manual_notes": ""})})
 
     cols = ["case_id", "type", "runs", "errors", "latency_s", "issue_recall", "issue_recall_core", "precision_at_k",
-            "citations", "citations_in_context", "citations_not_in_corpus", "truncated", "findings", "mapping_valid"]
+            "citations", "citations_in_context", "citations_not_in_corpus", "truncated", "findings", "mapping_valid", "mapping_valid_final"]
     lines = [
         f"# Eval run: {meta['label']}",
         "",
@@ -241,7 +246,8 @@ def write_outputs(out_dir, meta, results, rows):
         f"(core: {_fmt(_mean([r['issue_recall_core'] for r in rows]))}) · "
         f"mean precision@k: {_fmt(_mean([r['precision_at_k'] for r in rows]))} · "
         f"mean citations in context: {_fmt(_mean([r['citations_in_context'] for r in rows]))} · "
-        f"mean report mapping validity: {_fmt(_mean([r['mapping_valid'] for r in rows]))}",
+        f"mean report mapping validity: {_fmt(_mean([r['mapping_valid'] for r in rows]))} "
+        f"(after grounding: {_fmt(_mean([r['mapping_valid_final'] for r in rows]))})",
         "",
         "Automatic scores only. `issue_recall` matches expected issues by keyword, so check answers by hand "
         "(summary.csv has columns for that). `truncated` is a heuristic.",

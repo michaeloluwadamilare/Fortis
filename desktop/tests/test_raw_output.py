@@ -29,7 +29,7 @@ def small_engagement(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "report_dir", str(tmp_path))
     monkeypatch.setattr(analysis.vectorstore, "list_engagement_files", lambda eid: ["fw.txt"])
     monkeypatch.setattr(analysis.vectorstore, "get_document_chunks", lambda eid, f: ["snmp_community: public"])
-    monkeypatch.setattr(analysis, "_framework_context_block", lambda: "")
+    monkeypatch.setattr(analysis, "_framework_context_block", lambda tokens: "")
     monkeypatch.setattr(analysis, "_engagement_header", lambda eid: "")
     return tmp_path
 

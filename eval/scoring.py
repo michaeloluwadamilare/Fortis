@@ -130,6 +130,19 @@ def mapping_validity(findings: List[Dict], corpus_ids: Dict[str, set]) -> Dict:
     return {"mappings": rows, "valid_rate": (sum(r["valid"] for r in rows) / n) if n else None}
 
 
+def apply_grounding(findings: List[Dict], changes: List[Dict]) -> List[Dict]:
+    """Findings as the finished report has them, after the engine's control-ID grounding."""
+    out = [dict(f) for f in findings]
+    for c in changes:
+        for f in out:
+            if f.get("title") == c["title"] and f.get("framework") == c["framework"] and f.get("control_id") == c["from"]:
+                f["control_id"] = c["to"]
+                if c["to"] is None:
+                    f["framework"] = None
+                break
+    return out
+
+
 def severity_spread(findings: List[Dict]) -> Dict[str, int]:
     counts: Dict[str, int] = {}
     for f in findings:
