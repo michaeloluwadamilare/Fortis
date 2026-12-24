@@ -101,7 +101,7 @@ def run_chat(client, case, engagement_id, retrieve, corpus_ids, issues):
         return {"error": f"HTTP {r.status_code}: {r.text[:300]}", "latency_s": latency}
     answer = r.json().get("reply", "")
 
-    context = retrieve(engagement_id, case["question"]) if retrieve else None
+    context = retrieve(engagement_id, case["question"], role=case.get("role")) if retrieve else None
     retrieved = scoring.parse_retrieved(context) if context is not None else None
     return {
         "answer": answer,

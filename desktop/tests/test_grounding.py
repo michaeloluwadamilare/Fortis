@@ -192,3 +192,31 @@ def test_changed_seed_replaces_built_in_and_retired_framework_is_removed():
     seed_all_frameworks()
     assert vectorstore.list_framework_controls("TEST_FW") == []
     assert len(vectorstore.list_framework_controls("TEST_VERBATIM")) == 1
+
+
+def test_common_cwes_follow_the_owasp_mapping():
+    common = vectorstore.list_framework_controls("CWE_COMMON")
+    top25 = grounding.known_ids()["CWE_TOP25"]
+    assert len(common) == 29
+    for hit in common:
+        cid = hit["metadata"]["control_id"]
+        assert cid not in top25
+        assert grounding.owasp_category_for_cwe(cid) in hit["text"]
+
+
+def test_code_role_index_lists_the_common_cwes(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "rag_level", "standard")
+    vectorstore.add_user_document_chunks("eng-code-index", "app.py", ["password = md5(pw).hexdigest()"])
+    code = rag.build_context_block("eng-code-index", "What vulnerabilities are in this application?", role="code")
+    general = rag.build_context_block("eng-code-index", "What vulnerabilities are in this application?", role="general")
+    assert "[CWE_COMMON CWE-916] Use of Password Hash With Insufficient Computational Effort" in code
+    assert "[CWE_COMMON CWE-916]" not in general.split(grounding.INDEX_HEADER)[-1]
+
+
+def test_common_cwes_are_not_searched_unless_asked_for():
+    hits = vectorstore.query_frameworks_hybrid("Use of Password Hash With Insufficient Computational Effort", 20)
+    hits += vectorstore.query_frameworks("Use of Password Hash With Insufficient Computational Effort", 20)
+    assert hits and all(h["metadata"]["framework"] != "CWE_COMMON" for h in hits)
+    own = vectorstore.query_frameworks_hybrid("password hash", 3, framework="CWE_COMMON")
+    assert own and all(h["metadata"]["framework"] == "CWE_COMMON" for h in own)

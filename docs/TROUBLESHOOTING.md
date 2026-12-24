@@ -41,7 +41,7 @@
 - **[macOS]** First generated report (before Issues 4–5): every Evidence section is empty, all findings rated High, all mapped to CIS_BENCHMARKS with CIS Controls IDs, Telnet remediation is wrong, and the obvious issues (`admin123`, `snmp_community: public`, `syslog_server: 0.0.0.0`) are not quoted.
 - **[Windows, Qwen3.5 4B]** Whole-policy gap answers still miss most planted gaps (core recall about 0.3 after Issue 35) and call some covered areas missing, e.g. "Missing Penetration Testing" when section 9.3 covers it. Issue 35 doubled both the real gaps found and these false claims.
 - **[Windows, Qwen3.5 4B]** Chat answers still put some weaknesses under the wrong OWASP category after Issue 36, most often hard-coded credentials (CWE-798) under A04 instead of A07; about 3 in 10 CWE/OWASP pairs disagree with the official mapping. Reports are corrected after generation, chat answers are not. Only OWASP mappings are checked for fit; CIS, NIST and CWE mappings are still checked only for existence.
-- **[Windows, Qwen3.5 4B]** Code-role answers think aloud about CWE IDs that aren't in the library (Issue 31). In `enh6`, one lab4-q03 answer listed CWE-403, CWE-404, … until the context ran out; the loop guard (Issue 21) doesn't catch it because every line differs. The `cti` role has the same "where confident" wording for ATT&CK IDs; not yet tested.
+- **[Windows, Qwen3.5 4B]** Code-role thinking aloud is reduced by Issue 38, not proven gone: none in 13 answers since (10 replays, 3 eval runs), against 2 of 10 replays and up to 3 of 3 eval runs before. A runaway list of CWE IDs, seen once in `enh6`, isn't caught by the loop guard (Issue 21) because every line differs. The `cti` role has the same "where confident" wording for ATT&CK IDs; not yet tested.
 - **[Windows]** The test suite failed twice in a row on 2026-12-24 (67 tests, from `chromadb.errors.InternalError: Error creating hnsw segment reader: Nothing found on disk`, first in `test_chat_history.py`, which runs before the Issue 37 tests), right after an eval and a GPU replay. It didn't recur in 24 later runs (9 full suites, 15 of that module alone) or in 6 runs of the code before Issue 37. Cause unknown; each run uses a fresh temporary store.
 - **[Both]** The report severity scale (Issue 30) hasn't been checked on an engagement where a report said High; the eval reports never disagreed.
 
@@ -629,3 +629,34 @@
   - No report has used the label since `enh3d` (reports now map nearly everything to OWASP), so the eval can't show a report gain; the evidence is the data fix and the label disappearing from prompts.
 - **Tests:** 3 new (the alias, safeguards valid but not listed, re-seeding a changed framework and removing a retired one while a verbatim document stays), 4 updated. They fail on the old code. Full suite: 359 passed, but one run failed in Chroma first (see Known issues).
 - **Commit:** "Merge the CIS_BENCHMARKS seed into CIS Controls, where it belongs"
+
+### 38. Code-role answers argued over CWE IDs the prompt didn't list
+
+- **Date:** 2026-12-24
+- **Step:** The known limitation from Issue 31 (lab4-q03, "What vulnerabilities are in this application?", code role)
+- **Error:** Answers argued with themselves in the reply, e.g. "Let's look at your list again. You have CWE-352 but not a specific 'Weak Hashing' ID… Wait, looking at your list…". Counted with a marker list ("Wait,", "Let's re-read", "Correction", "I will cite", "[Note:" and similar), lab4-q03 had 19, 1, 0 markers in its 3 runs in `enh4`, 25, 5, 2 in `enh5b`, and in `enh6` one answer listed CWE-296, CWE-297, … CWE-409 until the context ran out.
+- **Cause:** Reading the worst answers: the arguments are about findings whose CWE isn't in the CWE Top 25 list in the prompt: weak password hashing (CWE-916, CWE-328), debug mode (CWE-489), predictable tokens (CWE-330, CWE-340), data exposure (CWE-200). The model knows the right ID, but the rules say to cite only listed IDs, so it debates in the answer. Qwen3.5 does this in the reply because the chat template turns its thinking mode off (it pre-fills an empty `<think></think>`).
+- **How it was measured:** the eval's exact lab4-q03 prompt replayed through the server's reply function, 10 seeds per variant, because one eval run per case is one fixed draw.
+
+  | Variant | Bad answers (4+ markers) | Markers in all | Cut off | Core recall | CWE/OWASP pairs consistent |
+  |---|---|---|---|---|---|
+  | current code role | 2 of 10 | 33 | 0 | 0.88 | 107 of 161 |
+  | "CWE is the one exception: give the standard ID once, never debate it" | 1 of 10 | 27 | 1 | 0.90 | 21 of 30 |
+  | "name the class; add the CWE ID only if it is listed" | 2 of 10 | 24 | 0 | 0.89 | 53 of 71 |
+  | 29 more CWEs listed instead of the CSF and CIS indexes | **0 of 10** | **5** | 0 | 0.90 | 60 of 68 |
+
+  - Rewording the role doesn't help, as Issue 31 found. The second wording also made the model stop pairing CWEs with OWASP IDs in half its answers.
+  - Qwen's thinking mode (4 samples): the reasoning used all 4,853 tokens left after the 3,339-token prompt and never reached an answer, 38 s each. Not usable at `n_ctx` 8192.
+- **Fix:**
+  - `core/frameworks/cwe_common.json` (framework `CWE_COMMON`): 29 common code weaknesses beyond the Top 25: weak or unsalted hashing, broken algorithms, weak randomness, hard-coded keys and passwords, cleartext storage and transmission, debug code, error and log exposure, insufficient logging, login limits, weak passwords, session fixation and expiry, XXE, open redirect, IDOR, cookie flags, permissive CORS, unmaintained components. Every one is in the OWASP Top 10:2025 CWE mappings (Issue 36), named as on those pages, and its entry says which category OWASP gives it. The selection is mine and includes the weaknesses of the eval's app fixture, so part of the gain on lab4-q03 is expected; the evidence that matters is the drop in arguing.
+  - Code-role chat prompts list the ID index in the order OWASP, CWE Top 25, CWE_COMMON, then CSF, CIS and NIST 800-53 if room is left. In lab4-q03 the CSF and CIS indexes no longer fit; prompt size is unchanged (about 2,530 against 2,570 estimated tokens). Other roles get the same index as before.
+  - `CWE_COMMON` is kept out of search (`INDEX_ONLY_FRAMEWORKS` in `core/vectorstore.py`), both the dense query and the BM25 index, unless a search asks for that framework (re-mapping a report finding does).
+  - The eval rebuilds each prompt with the case's role, so the code-role prompt it records matches what the server sends.
+- **Mistake caught:** the first eval (`20261224-1710_enh7-code-cwe-index`) searched `CWE_COMMON` like any framework. Its text "OWASP Top 10:2025 maps it to A07:2025 (Authentication Failures)" scored highly for OWASP questions, so four entries replaced CWE-79, CIS-9 and two NIST controls in the lab1 prompts, and lab1 core recall fell from 0.76 to 0.55 (0.79 to 0.67 with the firewall attached). Keeping the framework out of search made the lab1 prompt byte-identical to `enh6` again (checked before the rerun).
+- **Checked (full eval `20261224-1721_enh7b-code-cwe-index-only` against `enh6-cis-controls-merge`):**
+  - all 33 other chat answers are identical; `CWE_COMMON` appears in no other prompt;
+  - lab4-q03: markers 0, 0, 0 (`enh6` 1, 0, 0 plus the runaway list); core recall 0.82 → 0.92 (0.92 in every run); citations found in the prompt 0.63 → 0.97; CWE/OWASP pairs consistent 23 of 28; no cut-offs; mean latency 25.1 s → 19.3 s;
+  - mean chat latency 11.3 s → 10.8 s; reports unaffected (OWASP fit after grounding 31 of 32 in both).
+- **Not tested:** the `cti` role, which has the same "where confident" wording for ATT&CK IDs. The eval has only one code-role case, so the 13 answers since the fix are all on one app.
+- **Tests:** 3 new (the CWE_COMMON entries follow the OWASP mapping, the code-role index lists them and the general one doesn't, search leaves them out unless asked). They fail on the old code. Full suite: 362 passed.
+- **Commit:** "List common CWEs for code questions so answers stop arguing over IDs"

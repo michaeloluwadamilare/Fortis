@@ -17,6 +17,7 @@ _FILES = {
     "HIPAA": "hipaa_security_rule.json",
     "NIST_800-53": "nist_800_53.json",
     "CWE_TOP25": "cwe_top25.json",
+    "CWE_COMMON": "cwe_common.json",
 }
 
 

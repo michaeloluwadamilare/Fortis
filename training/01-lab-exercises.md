@@ -34,7 +34,7 @@ All work is scoped to an engagement and stored locally under `%APPDATA%\Fortis` 
 
 ### Expected result
 
-A consultant-style answer grounded in named frameworks rather than generic chat output. Fortis ships 11 framework seeds — NIST CSF, OWASP Top 10, CIS Controls (with some safeguards), plus MITRE ATT&CK, CWE Top 25, NIST 800-53, ISO 27001, SOC 2, PCI DSS, GDPR, and HIPAA.
+A consultant-style answer grounded in named frameworks rather than generic chat output. Fortis ships 12 framework seeds — NIST CSF, OWASP Top 10, CIS Controls (with some safeguards), plus MITRE ATT&CK, CWE Top 25, NIST 800-53, ISO 27001, SOC 2, PCI DSS, GDPR, HIPAA, and a list of common CWEs beyond the Top 25 that code-role answers can cite.
 
 ### Try also
 

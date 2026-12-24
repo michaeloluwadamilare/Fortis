@@ -18,6 +18,9 @@ FRAMEWORKS_COLLECTION = "security_frameworks"
 
 _user_docs = _client.get_or_create_collection(USER_DOCS_COLLECTION)
 _frameworks = _client.get_or_create_collection(FRAMEWORKS_COLLECTION)
+# listed in code-role prompts only; kept out of search so other prompts don't change (Issue 38)
+INDEX_ONLY_FRAMEWORKS = ["CWE_COMMON"]
+_SEARCHABLE = {"framework": {"$nin": INDEX_ONLY_FRAMEWORKS}}
 
 
 def add_user_document_chunks(
@@ -55,7 +58,7 @@ def query_user_documents(engagement_id: str, query: str, top_k: int) -> List[Dic
 
 
 def query_frameworks(query: str, top_k: int, framework: Optional[str] = None) -> List[Dict]:
-    where = {"framework": framework} if framework else None
+    where = {"framework": framework} if framework else _SEARCHABLE
     result = _frameworks.query(
         query_embeddings=[embed_query(query)],
         n_results=top_k,
@@ -206,7 +209,7 @@ def query_frameworks_hybrid(
         return framework is None or (meta or {}).get("framework") == framework
 
     def _getter():
-        return _frameworks.get()
+        return _frameworks.get(where=None if framework else _SEARCHABLE)
 
     bm25_hits = bm25_index.search(
         FRAMEWORKS_COLLECTION,

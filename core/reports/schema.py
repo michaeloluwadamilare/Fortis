@@ -7,7 +7,7 @@ SeverityLevel = Literal["Critical", "High", "Medium", "Low", "Informational"]
 # Must match the corpus seeded by core/frameworks (FRAMEWORK_NAMES).
 FrameworkName = Literal[
     "NIST_CSF", "OWASP_TOP10", "CIS_CONTROLS", "MITRE_ATTACK",
-    "ISO_27001", "PCI_DSS", "SOC_2", "GDPR", "HIPAA", "NIST_800-53", "CWE_TOP25",
+    "ISO_27001", "PCI_DSS", "SOC_2", "GDPR", "HIPAA", "NIST_800-53", "CWE_TOP25", "CWE_COMMON",
 ]
 
 

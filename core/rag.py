@@ -63,6 +63,7 @@ _FRAMEWORK_BUDGET_TOKENS = 2000
 _CHAT_REPLY_FLOOR = 4096  # real tokens; the longest eval answer was 3,821
 _SYSTEM_AND_QUESTION_TOKENS = 700
 _CONTEXT_UNDERCOUNT = 1.3  # count_tokens undercounts control ID lists by about a third
+_CODE_INDEX = ["OWASP_TOP10", "CWE_TOP25", "CWE_COMMON", "NIST_CSF", "CIS_CONTROLS", "NIST_800-53"]
 _FRAMEWORK_BUDGET_WHOLE_DOC = 750  # what the prompt reserve leaves after persona and question
 _WHOLE_DOC_INDEX: list = []  # no ID index: it steered policy answers towards generic framework gaps
 _GAP_REVIEW = """=== How to review a complete document for gaps ===
@@ -104,7 +105,7 @@ def _gap_review() -> str:
     return "\n".join(lines)
 
 
-def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0) -> str:
+def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0, role: str = None) -> str:
     if settings.rag_level == "basic":
         user_hits = vectorstore.query_user_documents(engagement_id, query, settings.top_k_user_doc)
         framework_hits = vectorstore.query_frameworks(query, settings.top_k_framework)
@@ -140,7 +141,9 @@ def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0
             return _format_context(full, controls, complete=True, review=review)
         controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_WHOLE_DOC, _WHOLE_DOC_INDEX)
         return _format_context(user_hits, controls, complete=False, partial_gap_warning=True)
-    controls = grounding.select_controls(query, framework_hits, _chat_framework_budget(user_hits))
+    # code answers argued over CWE IDs missing from the Top 25 (Issue 38)
+    index = _CODE_INDEX if role == "code" else None
+    controls = grounding.select_controls(query, framework_hits, _chat_framework_budget(user_hits), index)
     return _format_context(user_hits, controls, complete=False)
 
 
@@ -213,6 +216,7 @@ def build_chat_messages(
         engagement_id,
         retrieval_query if retrieval_query is not None else user_message,
         reserved_tokens=sum(count_tokens(m.get("content", "")) for m in history),
+        role=role,
     )
 
     system_content = SYSTEM_PERSONA
