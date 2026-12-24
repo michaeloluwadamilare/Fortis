@@ -91,25 +91,35 @@ Troubleshooting below.
 
 **Step 4 — Local AI engine (llama.cpp)** (~2 minutes, ~200 MB)
 
-This is where the script decides between GPU and CPU:
+This is where the script decides between GPU and CPU. Each engine it
+installs is checked by running a tiny test model (`engine\check_engine.py`),
+because an engine can import fine and still crash on the first model load.
 
 - With an NVIDIA GPU:
 
   ```
-  [..] Installing the local AI engine (llama.cpp, ~200 MB)...
-       NVIDIA GPU detected - trying the CUDA build first...
-  [ok] Engine installed (GPU-accelerated)
+  [..] Installing the local AI engine (llama.cpp 0.3.37)...
+       NVIDIA GPU detected - trying the cu130 wheel...
+  [ok] Engine installed (GPU)
   ```
 
-- Without an NVIDIA GPU (or if the CUDA build is unavailable):
+  On CPUs without AVX-512 (most Intel chips since 12th gen), you also see
+  `This CPU has no AVX-512 - fitting the AVX2 CPU library...`: setup swaps
+  in a CPU library built for AVX2 and keeps the GPU part.
+
+- Without an NVIDIA GPU, or if no CUDA wheel runs:
 
   ```
   [ok] Engine installed (CPU)
   ```
 
-  along with `CUDA build unavailable - falling back to CPU (slower but works)`
-  in the fallback case. CPU mode is fully supported — inference is just
-  slower. On later runs: `[ok] AI engine present`.
+  The CPU engine is an AVX2 build downloaded from this fork's releases and
+  checked against its SHA-256. CPU mode is fully supported — inference is
+  just slower.
+
+On later runs: `[ok] AI engine present (GPU)` or `(CPU)`. If no engine runs,
+setup stops with `[X] No llama.cpp engine runs on this machine` and build
+instructions; see `docs/TROUBLESHOOTING.md` Issue 33.
 
 **Step 5 — Offline self-tests** (~1–2 minutes, no model download)
 
@@ -266,7 +276,9 @@ $env:FORTIS_DATA_DIR = "D:\FortisData"
 .venv\Scripts\python.exe desktop\app.py
 ```
 
-Set `FORTIS_DATA_DIR` every time you start the app this way.
+Set `FORTIS_DATA_DIR` every time you start the app this way, or put
+`FORTIS_DATA_DIR=D:\FortisData` in a `.env` file in the repo folder
+(see `.env.example`).
 
 ## Appendix: macOS and Linux
 
