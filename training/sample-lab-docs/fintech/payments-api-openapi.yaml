@@ -1,0 +1,116 @@
+openapi: 3.0.3
+info:
+  title: LedgerLoop Payments API
+  version: 2.4.0
+  description: Public API for the LedgerLoop mobile wallet and merchant partners.
+servers:
+  - url: http://api.ledgerloop.example/v2
+    description: Production
+  - url: http://api.ledgerloop.example/v1
+    description: Legacy v1, still live for old app versions. Not covered by the 2024 security review.
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    partnerKey:
+      type: apiKey
+      in: query
+      name: api_key
+  schemas:
+    Account:
+      type: object
+      properties:
+        account_id: {type: string}
+        owner_name: {type: string}
+        balance: {type: number, format: float}
+        card_number: {type: string, description: Full 16-digit card number (PAN)}
+        card_cvv: {type: string}
+        card_expiry: {type: string}
+        national_id: {type: string}
+    UserUpdate:
+      type: object
+      description: Fields a user may update on their own profile. The whole object is saved as sent.
+      properties:
+        email: {type: string}
+        phone: {type: string}
+        role: {type: string, enum: [customer, support, admin]}
+        kyc_status: {type: string, enum: [pending, verified]}
+        daily_limit: {type: number}
+    Payment:
+      type: object
+      properties:
+        from_account: {type: string}
+        to_account: {type: string}
+        amount: {type: number, format: float}
+        currency: {type: string}
+    Webhook:
+      type: object
+      properties:
+        callback_url: {type: string, description: Any URL. LedgerLoop servers POST payment events to it.}
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      summary: Log in with email and password. Returns a JWT valid for 30 days.
+      security: []
+      responses:
+        "200": {description: JWT issued}
+        "401": {description: "Wrong password for this email" or "No account with this email"}
+  /auth/otp/verify:
+    post:
+      summary: Verify the 4-digit SMS one-time code for a new device. No attempt limit.
+      security: []
+  /accounts/{accountId}:
+    get:
+      summary: Get an account. Any authenticated caller may request any accountId.
+      parameters:
+        - {name: accountId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Account"}
+  /users/{userId}:
+    patch:
+      summary: Update a user profile.
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UserUpdate"}
+  /payments:
+    post:
+      summary: Create a payment. Retries with the same body create a new payment each time.
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Payment"}
+  /transactions/export:
+    get:
+      summary: Export transactions as CSV. No page size limit; date range optional.
+      parameters:
+        - {name: from, in: query, schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+  /webhooks:
+    post:
+      summary: Register a webhook for payment events.
+      security:
+        - partnerKey: []
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Webhook"}
+  /admin/refunds:
+    post:
+      summary: Issue a refund to any account. Used by the support dashboard.
+      security: []
+  /internal/debug/config:
+    get:
+      summary: Returns the running configuration, including database and payment processor credentials.
+      security: []

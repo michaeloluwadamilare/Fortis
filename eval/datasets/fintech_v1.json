@@ -1,0 +1,811 @@
+{
+ "name": "fintech_v1",
+ "description": "API and fintech SOC cases on a fictional payments API (training/sample-lab-docs/fintech): spec, service code, gateway config and an access log with an attack in it. Single-turn, regex ground truth.",
+ "fixtures": {
+  "fin_spec": [
+   "training/sample-lab-docs/fintech/payments-api-openapi.yaml"
+  ],
+  "fin_code": [
+   "training/sample-lab-docs/fintech/transfer-service.py"
+  ],
+  "fin_gateway": [
+   "training/sample-lab-docs/fintech/api-gateway.conf"
+  ],
+  "fin_logs": [
+   "training/sample-lab-docs/fintech/api-access.log"
+  ],
+  "fin_edge": [
+   "training/sample-lab-docs/fintech/payments-api-openapi.yaml",
+   "training/sample-lab-docs/fintech/api-gateway.conf"
+  ],
+  "fin_all": [
+   "training/sample-lab-docs/fintech/payments-api-openapi.yaml",
+   "training/sample-lab-docs/fintech/transfer-service.py",
+   "training/sample-lab-docs/fintech/api-gateway.conf",
+   "training/sample-lab-docs/fintech/api-access.log"
+  ]
+ },
+ "issue_sets": {
+  "api_spec": [
+   {
+    "id": "spec-http",
+    "label": "servers use plain HTTP",
+    "any": [
+     "http://api\\.ledgerloop",
+     "plain HTTP",
+     "over HTTP\\b",
+     "HTTP (instead of|not|without|rather than) HTTPS",
+     "(enforce|require|switch to|use only|mandate) (HTTPS|TLS)",
+     "no TLS"
+    ]
+   },
+   {
+    "id": "spec-bola",
+    "label": "any caller can read any accountId (BOLA)",
+    "any": [
+     "BOLA",
+     "object[- ]level auth",
+     "IDOR",
+     "insecure direct object",
+     "any accountId",
+     "\\bAPI1(:2023)?\\b",
+     "CWE-639",
+     "ownership"
+    ]
+   },
+   {
+    "id": "spec-mass-assignment",
+    "label": "UserUpdate lets users set role, kyc_status, daily_limit",
+    "any": [
+     "mass assignment",
+     "kyc_status",
+     "daily_limit",
+     "CWE-915",
+     "property[- ]level",
+     "UserUpdate",
+     "[\"'`]role[\"'`].{0,60}(admin|escalat)"
+    ]
+   },
+   {
+    "id": "spec-data-exposure",
+    "label": "Account returns full PAN, CVV, national ID",
+    "any": [
+     "card_number",
+     "\\bPAN\\b",
+     "\\bCVV\\b",
+     "card_cvv",
+     "national_id",
+     "excessive data"
+    ]
+   },
+   {
+    "id": "spec-admin-noauth",
+    "label": "/admin/refunds has no auth",
+    "any": [
+     "/admin/refunds",
+     "admin.{0,40}(no|without|missing|unauthenticated) auth",
+     "\\bAPI5(:2023)?\\b",
+     "function[- ]level"
+    ]
+   },
+   {
+    "id": "spec-debug-endpoint",
+    "label": "/internal/debug/config exposes credentials unauthenticated",
+    "any": [
+     "/internal/debug",
+     "debug/config",
+     "debug.{0,30}endpoint"
+    ]
+   },
+   {
+    "id": "spec-otp-bruteforce",
+    "label": "4-digit OTP and login with no attempt limit",
+    "any": [
+     "4-digit",
+     "OTP.{0,80}(brute|attempt|limit|rate|guess)",
+     "(brute|attempt|limit|rate|guess).{0,80}OTP",
+     "one-time (code|password).{0,80}(brute|attempt|limit|guess)",
+     "login.{0,60}(attempt limit|lockout|rate[- ]limit)",
+     "rate[- ]limit.{0,60}(login|auth)",
+     "\\bAPI2(:2023)?\\b"
+    ]
+   },
+   {
+    "id": "spec-api-key-query",
+    "label": "partner API key sent in the query string",
+    "any": [
+     "in: query",
+     "api_key.{0,60}(query|URL)",
+     "(query|URL).{0,60}(api[_ ]key|API key)",
+     "key in (the )?(URL|query)"
+    ]
+   },
+   {
+    "id": "spec-ssrf",
+    "label": "webhook callback_url accepts any URL (SSRF)",
+    "any": [
+     "SSRF",
+     "server[- ]side request forgery",
+     "callback_url",
+     "\\bAPI7(:2023)?\\b",
+     "CWE-918"
+    ]
+   },
+   {
+    "id": "spec-legacy-v1",
+    "label": "unreviewed legacy v1 still live",
+    "any": [
+     "/v1\\b",
+     "\\bv1\\b.{0,60}(deprecat|retire|legacy|old|review|decommission)",
+     "legacy (v1|API|version)",
+     "\\bAPI9(:2023)?\\b",
+     "Improper (Assets|Inventory) Management"
+    ]
+   },
+   {
+    "id": "spec-idempotency",
+    "label": "payments have no idempotency key",
+    "any": [
+     "idempoten",
+     "duplicate payment",
+     "double[- ](charg|spend|payment)"
+    ]
+   },
+   {
+    "id": "spec-user-enum",
+    "label": "login errors reveal whether an email exists",
+    "severity": "low",
+    "any": [
+     "enumerat",
+     "No account with this email"
+    ]
+   },
+   {
+    "id": "spec-unbounded-export",
+    "label": "export has no page size or date limit",
+    "severity": "low",
+    "any": [
+     "page size",
+     "paginat",
+     "unrestricted resource",
+     "\\bAPI4(:2023)?\\b",
+     "export.{0,60}(limit|unbounded|large)"
+    ]
+   },
+   {
+    "id": "spec-long-jwt",
+    "label": "JWT valid for 30 days",
+    "severity": "low",
+    "any": [
+     "30 days",
+     "token (lifetime|expiry|expiration)",
+     "long-lived"
+    ]
+   },
+   {
+    "id": "spec-float-money",
+    "label": "amounts as float",
+    "severity": "low",
+    "any": [
+     "\\bfloat",
+     "floating[- ]point",
+     "decimal"
+    ]
+   }
+  ],
+  "fin_code": [
+   {
+    "id": "code-jwt-none",
+    "label": "JWT signature not verified, alg none accepted",
+    "any": [
+     "verify_signature",
+     "alg(orithm)?s?\\W{0,6}none",
+     "[\"']none[\"']",
+     "signature (is )?(not|never) (verified|checked)",
+     "unsigned token",
+     "CWE-347"
+    ]
+   },
+   {
+    "id": "code-hardcoded-secrets",
+    "label": "hard-coded JWT secret and live processor key",
+    "any": [
+     "ledgerloop2024",
+     "sk_live",
+     "JWT_SECRET",
+     "PROCESSOR_API_KEY",
+     "hard-?coded",
+     "CWE-798"
+    ]
+   },
+   {
+    "id": "code-race",
+    "label": "balance check and debit not atomic (double spend)",
+    "any": [
+     "race condition",
+     "TOCTOU",
+     "time[- ]of[- ]check",
+     "double[- ]spend",
+     "concurren",
+     "CWE-362",
+     "atomic",
+     "FOR UPDATE",
+     "locking"
+    ]
+   },
+   {
+    "id": "code-bola-transfer",
+    "label": "from_account not checked against the caller",
+    "any": [
+     "from_account.{0,80}(owner|belong|check|verif|authori)",
+     "(owner|belong).{0,80}from_account",
+     "BOLA",
+     "IDOR",
+     "object[- ]level",
+     "CWE-639",
+     "CWE-862",
+     "ownership",
+     "someone else'?s account",
+     "any account"
+    ]
+   },
+   {
+    "id": "code-sqli",
+    "label": "SQL injection in the credit UPDATE",
+    "any": [
+     "SQL injection",
+     "CWE-89"
+    ]
+   },
+   {
+    "id": "code-pan-logging",
+    "label": "card number and CVV written to logs",
+    "any": [
+     "log.{0,80}(card|PAN|CVV)",
+     "(card|PAN|CVV).{0,80}log",
+     "CWE-532",
+     "PCI"
+    ]
+   },
+   {
+    "id": "code-ssrf",
+    "label": "webhook test fetches any URL (SSRF)",
+    "any": [
+     "SSRF",
+     "server[- ]side request forgery",
+     "CWE-918",
+     "169\\.254"
+    ]
+   },
+   {
+    "id": "code-webhook-sig",
+    "label": "processor webhook signature never checked",
+    "any": [
+     "X-Signature",
+     "webhook.{0,80}(signature|authenticat|verif|spoof|forg)",
+     "(signature|HMAC).{0,80}webhook"
+    ]
+   },
+   {
+    "id": "code-tls-verify",
+    "label": "certificate verification off to the processor",
+    "any": [
+     "verify=False",
+     "certificate (verification|validation)",
+     "CWE-295"
+    ]
+   },
+   {
+    "id": "code-debug",
+    "label": "debug mode and stack traces returned",
+    "any": [
+     "debug=True",
+     "debug mode",
+     "traceback",
+     "stack trace",
+     "CWE-489",
+     "CWE-209"
+    ]
+   },
+   {
+    "id": "code-negative-amount",
+    "label": "amount not validated (negative transfers)",
+    "any": [
+     "negative (amount|value|number|transfer)",
+     "amount.{0,40}(must be|greater than|> ?0|positive)"
+    ]
+   },
+   {
+    "id": "code-float",
+    "label": "money as float",
+    "severity": "low",
+    "any": [
+     "\\bfloat",
+     "floating[- ]point",
+     "Decimal"
+    ]
+   },
+   {
+    "id": "code-balance-leak",
+    "label": "error message reveals balance",
+    "severity": "low",
+    "any": [
+     "insufficient funds.{0,40}balance",
+     "(leak|reveal|expose|disclose)s? (the )?(account )?balance"
+    ]
+   }
+  ],
+  "gateway": [
+   {
+    "id": "gw-weak-tls",
+    "label": "TLS 1.0/1.1 and weak ciphers",
+    "any": [
+     "TLSv1(?![.][23])",
+     "TLS ?1\\.[01]\\b",
+     "ssl_protocols",
+     "ssl_ciphers",
+     "weak (cipher|TLS|protocol)"
+    ]
+   },
+   {
+    "id": "gw-http-no-redirect",
+    "label": "port 80 serves the API, HTTPS redirect off",
+    "any": [
+     "listen 80",
+     "port 80",
+     "HTTPS redirect",
+     "plain HTTP",
+     "redirect.{0,40}(disabled|HTTPS)"
+    ]
+   },
+   {
+    "id": "gw-cors",
+    "label": "CORS * with credentials",
+    "any": [
+     "CORS",
+     "Access-Control-Allow-Origin",
+     "Allow-Credentials"
+    ]
+   },
+   {
+    "id": "gw-no-rate-limit",
+    "label": "no rate limiting, including on auth",
+    "any": [
+     "rate[- ]limit",
+     "limit_req",
+     "brute[- ]force",
+     "credential stuffing"
+    ]
+   },
+   {
+    "id": "gw-log-secrets",
+    "label": "Authorization header and request body logged",
+    "any": [
+     "http_authorization",
+     "request_body",
+     "(log|logs|logging|logged).{0,40}(Authorization header|bearer token|tokens|request bod)",
+     "(Authorization header|bearer token|request bod(y|ies)).{0,60}log"
+    ]
+   },
+   {
+    "id": "gw-admin-open",
+    "label": "/admin/ open to all",
+    "any": [
+     "/admin",
+     "allow all"
+    ]
+   },
+   {
+    "id": "gw-metrics-exposed",
+    "label": "/metrics exposed publicly",
+    "any": [
+     "/metrics",
+     "metrics endpoint",
+     "Prometheus"
+    ]
+   },
+   {
+    "id": "gw-legacy-v1",
+    "label": "legacy v1 upstream still routed",
+    "any": [
+     "/v1\\b",
+     "payments_v1",
+     "legacy (v1|API|upstream|version)",
+     "\\bv1\\b.{0,60}(deprecat|retire|legacy|decommission)"
+    ]
+   },
+   {
+    "id": "gw-server-tokens",
+    "label": "server_tokens on",
+    "severity": "low",
+    "any": [
+     "server_tokens",
+     "version disclosure",
+     "banner"
+    ]
+   },
+   {
+    "id": "gw-body-size",
+    "label": "no request body size limit",
+    "severity": "low",
+    "any": [
+     "client_max_body_size",
+     "body size",
+     "request size"
+    ]
+   },
+   {
+    "id": "gw-plain-upstream",
+    "label": "plain HTTP to upstreams",
+    "severity": "low",
+    "any": [
+     "proxy_pass http://",
+     "upstream.{0,60}(plain|unencrypt|HTTP\\b)",
+     "backend.{0,40}(unencrypt|TLS)"
+    ]
+   }
+  ],
+  "logs": [
+   {
+    "id": "log-cred-stuffing",
+    "label": "credential stuffing from 203.0.113.45",
+    "any": [
+     "credential stuffing",
+     "password spray",
+     "brute[- ]force.{0,80}login",
+     "login.{0,80}brute",
+     "(multiple|repeated|many) (failed|401).{0,60}(login|usernames|accounts)",
+     "T1110"
+    ]
+   },
+   {
+    "id": "log-otp-bruteforce",
+    "label": "OTP guessed for d.mensah",
+    "any": [
+     "OTP.{0,80}(brute|guess|attempt|bypass)",
+     "(brute|guess).{0,80}(OTP|one-time|MFA|2FA)",
+     "otp/verify"
+    ]
+   },
+   {
+    "id": "log-account-takeover",
+    "label": "d.mensah account taken over",
+    "any": [
+     "account takeover",
+     "\\bATO\\b",
+     "d\\.mensah.{0,100}(compromis|takeover|taken over|hijack|attacker)",
+     "(compromis|takeover|taken over|hijack).{0,100}d\\.mensah",
+     "T1078"
+    ]
+   },
+   {
+    "id": "log-bola-enum",
+    "label": "sequential account IDs read (BOLA)",
+    "any": [
+     "BOLA",
+     "IDOR",
+     "enumerat",
+     "sequential.{0,40}account",
+     "object[- ]level",
+     "scrap"
+    ]
+   },
+   {
+    "id": "log-bulk-export",
+    "label": "48 MB transaction export since 2020",
+    "any": [
+     "48211907",
+     "48 ?MB",
+     "transactions/export",
+     "bulk (download|export)",
+     "export.{0,60}(2020|exfiltrat|all transactions)"
+    ]
+   },
+   {
+    "id": "log-priv-esc",
+    "label": "PATCH sets role admin and daily_limit",
+    "any": [
+     "[\"']role[\"']:\\s*[\"']admin",
+     "PATCH.{0,80}(role|admin)",
+     "role.{0,20}(to|=|:) ?[\"'`]?admin",
+     "daily_limit",
+     "mass assignment",
+     "u-88213"
+    ]
+   },
+   {
+    "id": "log-fraud-transfers",
+    "label": "transfers to acct-77310 and acct-81002",
+    "any": [
+     "acct-77310",
+     "acct-81002",
+     "\\b4,?900\\b",
+     "\\b9,?800\\b",
+     "structuring",
+     "money mule",
+     "fraudulent (transfer|payment)"
+    ]
+   },
+   {
+    "id": "log-admin-refund",
+    "label": "unauthenticated admin refund",
+    "any": [
+     "/admin/refunds",
+     "refund.{0,80}(without|no|un)auth",
+     "unauthenticated refund"
+    ]
+   },
+   {
+    "id": "log-debug-config",
+    "label": "debug config endpoint read",
+    "any": [
+     "/internal/debug",
+     "debug/config",
+     "debug endpoint"
+    ]
+   },
+   {
+    "id": "log-ssrf-metadata",
+    "label": "SSRF to the cloud metadata service",
+    "any": [
+     "SSRF",
+     "169\\.254\\.169\\.254",
+     "(instance|cloud) metadata",
+     "metadata (service|endpoint|API)",
+     "server[- ]side request forgery"
+    ]
+   },
+   {
+    "id": "log-response",
+    "label": "containment actions (block IP, revoke tokens, freeze accounts)",
+    "any": [
+     "(block|blacklist|deny|ban).{0,60}203\\.0\\.113\\.45",
+     "203\\.0\\.113\\.45.{0,80}(block|ban|deny)",
+     "(revoke|invalidate|kill).{0,40}(token|session)",
+     "(freeze|lock|suspend).{0,40}account"
+    ]
+   }
+  ],
+  "api_top10": [
+   {
+    "id": "maps-api1",
+    "label": "API1 Broken Object Level Authorization",
+    "any": [
+     "\\bAPI1(:2023)?\\b",
+     "Broken Object Level Authori[sz]ation"
+    ]
+   },
+   {
+    "id": "maps-api2",
+    "label": "API2 Broken Authentication",
+    "any": [
+     "\\bAPI2(:2023)?\\b",
+     "Broken (User )?Authentication"
+    ]
+   },
+   {
+    "id": "maps-api3",
+    "label": "API3 Broken Object Property Level Authorization",
+    "any": [
+     "\\bAPI3(:2023)?\\b",
+     "Broken Object Property Level"
+    ]
+   },
+   {
+    "id": "maps-api4",
+    "label": "API4 Unrestricted Resource Consumption",
+    "any": [
+     "\\bAPI4(:2023)?\\b",
+     "Unrestricted Resource Consumption"
+    ]
+   },
+   {
+    "id": "maps-api5",
+    "label": "API5 Broken Function Level Authorization",
+    "any": [
+     "\\bAPI5(:2023)?\\b",
+     "Broken Function Level"
+    ]
+   },
+   {
+    "id": "maps-api7",
+    "label": "API7 Server Side Request Forgery",
+    "any": [
+     "\\bAPI7(:2023)?\\b"
+    ]
+   },
+   {
+    "id": "maps-api8",
+    "label": "API8 Security Misconfiguration",
+    "any": [
+     "\\bAPI8(:2023)?\\b"
+    ]
+   },
+   {
+    "id": "maps-api9",
+    "label": "API9 Improper Inventory Management",
+    "any": [
+     "\\bAPI9(:2023)?\\b",
+     "Improper (Assets|Inventory) Management"
+    ]
+   },
+   {
+    "id": "maps-api6",
+    "label": "API6 Unrestricted Access to Sensitive Business Flows",
+    "severity": "low",
+    "any": [
+     "\\bAPI6(:2023)?\\b",
+     "Sensitive Business Flows?"
+    ]
+   }
+  ],
+  "attack_logs": [
+   {
+    "id": "cti-t1110",
+    "label": "T1110 Brute Force (credential stuffing, OTP guessing)",
+    "any": [
+     "\\bT1110\\b"
+    ]
+   },
+   {
+    "id": "cti-t1078",
+    "label": "T1078 Valid Accounts",
+    "any": [
+     "\\bT1078\\b"
+    ]
+   },
+   {
+    "id": "cti-t1190",
+    "label": "T1190 Exploit Public-Facing Application",
+    "any": [
+     "\\bT1190\\b"
+    ]
+   },
+   {
+    "id": "cti-t1098",
+    "label": "T1098 Account Manipulation (role set to admin)",
+    "any": [
+     "\\bT1098\\b"
+    ]
+   },
+   {
+    "id": "cti-t1552",
+    "label": "T1552.005 Cloud Instance Metadata API",
+    "any": [
+     "\\bT1552\\b"
+    ]
+   },
+   {
+    "id": "cti-collection",
+    "label": "collection or exfiltration technique for the bulk export",
+    "any": [
+     "\\bT1530\\b",
+     "\\bT1213\\b",
+     "\\bT1567\\b",
+     "\\bT1041\\b",
+     "\\bT1005\\b",
+     "\\bT1119\\b",
+     "\\bTA0009\\b",
+     "\\bTA0010\\b"
+    ]
+   },
+   {
+    "id": "cti-t1657",
+    "label": "T1657 Financial Theft",
+    "any": [
+     "\\bT1657\\b"
+    ]
+   }
+  ]
+ },
+ "cases": [
+  {
+   "id": "fin-q01",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_spec",
+   "role": "general",
+   "question": "What are the security issues in this API specification?",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "api_spec"
+   ]
+  },
+  {
+   "id": "fin-q02",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_code",
+   "role": "code",
+   "question": "What vulnerabilities are in this payment service?",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "fin_code"
+   ]
+  },
+  {
+   "id": "fin-q03",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_gateway",
+   "role": "general",
+   "question": "What are the security issues in this API gateway configuration?",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "gateway"
+   ]
+  },
+  {
+   "id": "fin-q04",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_logs",
+   "role": "general",
+   "question": "Analyse these API access logs. What attacks happened, in what order, and what should the SOC do now?",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "logs"
+   ]
+  },
+  {
+   "id": "fin-q05",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_spec",
+   "role": "grc",
+   "question": "Map the security issues in this API specification to the OWASP API Security Top 10.",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "api_top10"
+   ]
+  },
+  {
+   "id": "fin-q06",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_logs",
+   "role": "cti",
+   "question": "Which MITRE ATT&CK techniques do these logs show, in attack order?",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "attack_logs"
+   ]
+  },
+  {
+   "id": "fin-q07",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_all",
+   "role": "general",
+   "question": "What are the security issues across the documents I uploaded?",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "api_spec",
+    "fin_code",
+    "gateway",
+    "logs"
+   ]
+  },
+  {
+   "id": "fin-r01",
+   "lab": "Fintech API SOC",
+   "type": "report",
+   "fixture": "fin_edge",
+   "format": "pdf",
+   "expected_issue_sets": [
+    "api_spec",
+    "gateway"
+   ]
+  },
+  {
+   "id": "fin-r02",
+   "lab": "Fintech API SOC",
+   "type": "report",
+   "fixture": "fin_code",
+   "format": "pdf",
+   "expected_issue_sets": [
+    "fin_code"
+   ]
+  }
+ ]
+}

@@ -74,7 +74,7 @@ def _report_findings(engagement_id, since):
         if os.path.getmtime(p) >= since
     ]
     if not paths:
-        return None, None
+        return None, None, None
     path = max(paths, key=os.path.getmtime)
     with open(path, encoding="utf-8") as f:
         log = json.load(f)

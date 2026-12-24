@@ -46,4 +46,23 @@ Limits: keyword matching can't judge correctness, so check answers by hand. `map
 
 `datasets/lab_v1.json`: 15 cases from `training/01-lab-exercises.md` (Labs 1–5), made single-turn so runs are repeatable, with ground truth for `firewall-config.txt` (13 issues), `iam-policy.json` (9) and `vulnerable-app.py` (13). Ground truth for `large-policy-document.txt` is still to do.
 
+`datasets/fintech_v1.json`: 9 cases for API and fintech SOC work on a fictional payments API, LedgerLoop (`training/sample-lab-docs/fintech/`):
+
+| Document | What it is | Expected issues (low severity) |
+|---|---|---|
+| `payments-api-openapi.yaml` | OpenAPI 3 spec | 15 (4): BOLA, mass assignment, card data in responses, unauthenticated admin and debug endpoints, OTP with no attempt limit, SSRF webhook, legacy v1, no idempotency key |
+| `transfer-service.py` | Flask transfer service | 13 (2): JWT signature off, hard-coded live key, balance race (double spend), BOLA on transfers, SQL injection, card numbers in logs, SSRF, unsigned webhook |
+| `api-gateway.conf` | nginx edge config | 11 (3): TLS 1.0, HTTP with no redirect, CORS `*` with credentials, no rate limit, Authorization header logged, open `/admin` and `/metrics` |
+| `api-access.log` | 48 gateway log lines | 11: credential stuffing, OTP guessing, account takeover, BOLA enumeration, bulk export, role set to admin, mule transfers, unauthenticated refund, SSRF to cloud metadata, plus a containment check |
+
+Cases: a review of each document (general and code roles), mapping the spec to the OWASP API Security Top 10 (grc), ATT&CK techniques from the log (cti), all four documents at once, and reports on spec + gateway and on the service. The `api_top10` and `attack_logs` sets score which category or technique IDs the answer names.
+
+```powershell
+.\.venv\Scripts\python.exe -m eval.run_eval --dataset eval/datasets/fintech_v1.json --label X --repeats 3
+```
+
+The patterns were checked against the 45 answers of a lab run, which are about other documents: anything matching ordinary words ("structured", "legacy", "exfiltration", the OWASP web category "Security Misconfiguration") was tied to evidence from these documents. What still matches there is a real class the lab documents also have (SQL injection, hard-coded secrets, SSRF).
+
+To compare against older code without touching your own data, run that commit from a `git worktree` with its own `FORTIS_DATA_DIR` on another port, and give the harness the same `FORTIS_DATA_DIR` so it finds the reports. Copy the git-ignored `.llama-cuda-ok` into the worktree, or the old server runs on the CPU.
+
 The scoring functions are tested offline in `desktop/tests/test_eval_scoring.py`.
