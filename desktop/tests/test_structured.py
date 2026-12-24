@@ -316,3 +316,11 @@ def test_run_structured_turn_repairs_without_a_second_call(monkeypatch):
     monkeypatch.setattr("core.rag.build_chat_messages", lambda eid, msg, hist, role=None: [{"role": "user", "content": msg}])
     result = asyncio.run(run_structured_turn("test-eng", "draw a diagram", [], "diagram"))
     assert len(calls) == 1 and reply_has_valid_diagram(result)
+
+
+def test_report_prompts_use_the_severity_scale_and_chat_does_not():
+    from core import analysis, rag
+    from core.severity import SEVERITY_RUBRIC
+    for prompt in (analysis.FLAT_SYSTEM_PROMPT, analysis.MAP_SYSTEM_PROMPT, analysis.REDUCE_SYSTEM_PROMPT):
+        assert SEVERITY_RUBRIC in prompt
+    assert "Severity scale" not in rag.SYSTEM_PERSONA  # it skewed an OWASP question towards the firewall file

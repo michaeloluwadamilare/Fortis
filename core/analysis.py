@@ -33,6 +33,7 @@ from .config import settings
 from engine import chat
 from .reports.schema import SecurityReport
 from .token_utils import count_tokens
+from .severity import SEVERITY_RUBRIC
 from .structured import is_valid_mermaid, repair_mermaid
 
 logger = logging.getLogger(__name__)
@@ -159,6 +160,12 @@ one finding rather than repeating it.
 data flow. Must be a simple mermaid flowchart TD or flowchart LR block source (no fences \
 inside the JSON string, no @{...} shape syntax, quoted labels, under ~15 nodes). Otherwise null.
 """
+
+
+# reports rate findings on one severity scale
+FLAT_SYSTEM_PROMPT += "- " + SEVERITY_RUBRIC + "\n"
+MAP_SYSTEM_PROMPT += "- " + SEVERITY_RUBRIC + "\n"
+REDUCE_SYSTEM_PROMPT += "- " + SEVERITY_RUBRIC + " Keep each merged finding's severity on this scale.\n"
 
 
 def _token_count(text: str) -> int:
