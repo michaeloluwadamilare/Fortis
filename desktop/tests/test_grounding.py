@@ -94,3 +94,17 @@ def test_apply_grounding_matches_the_raw_findings():
     assert out[0]["control_id"] == "A05:2025"
     assert out[1]["framework"] is None and out[1]["control_id"] is None
     assert raw[0]["control_id"] == "A03:2021"
+
+
+def test_empty_index_list_means_no_index():
+    full, index = grounding.select_controls("Is the policy complete?", [], 2000, [])
+    assert index == [] and full == []
+
+
+def test_whole_document_question_gets_no_index(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "rag_level", "standard")
+    vectorstore.add_user_document_chunks("eng-policy-index", "policy.txt", ["1. Passwords rotate every 90 days."])
+    context = rag.build_context_block("eng-policy-index", "What are the biggest gaps in this policy?")
+    assert "Full text of uploaded documents" in context
+    assert grounding.INDEX_HEADER not in context

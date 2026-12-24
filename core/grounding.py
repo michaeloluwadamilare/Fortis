@@ -73,7 +73,7 @@ def select_controls(
             full.append(hit)
             used += cost
     used += count_tokens(INDEX_HEADER)
-    for fw in index_frameworks or INDEX_FRAMEWORKS:
+    for fw in INDEX_FRAMEWORKS if index_frameworks is None else index_frameworks:
         entries = [h for h in vectorstore.list_framework_controls(fw) if _key(h) not in seen]
         cost = sum(count_tokens(format_index_entry(h)) for h in entries)
         if used + cost > budget_tokens:

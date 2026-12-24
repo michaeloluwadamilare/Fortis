@@ -61,7 +61,7 @@ _REPLY_RESERVE_TOKENS = 2048  # minimum room left for the reply
 _PROMPT_RESERVE_TOKENS = 1536  # persona, role preset, framework controls, question
 _FRAMEWORK_BUDGET_TOKENS = 2000
 _FRAMEWORK_BUDGET_WHOLE_DOC = 750  # what the prompt reserve leaves after persona and question
-_WHOLE_DOC_INDEX = ["NIST_CSF", "CIS_CONTROLS"]  # suit policy-style documents; the index costs more real tokens than estimated
+_WHOLE_DOC_INDEX: list = []  # no ID index: it steered policy answers towards generic framework gaps
 
 
 def is_whole_document_question(query: str) -> bool:
