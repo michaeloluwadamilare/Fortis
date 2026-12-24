@@ -16,6 +16,8 @@ module never loads llama-cpp-python or any weights.
 import os
 from typing import AsyncIterator, List, Dict
 
+import core.config  # noqa: F401  loads .env before FORTIS_LLM_BACKEND is read
+
 _ACTIVE_BACKEND: str = os.getenv("FORTIS_LLM_BACKEND", "auto")  # auto | llama | stub
 
 

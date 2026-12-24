@@ -65,14 +65,19 @@ def _default_data_dir() -> str:
     return os.path.join(base, "Fortis")
 
 
-DATA_DIR = os.getenv("FORTIS_DATA_DIR", _default_data_dir())
+def _env_path(name: str, default: str) -> str:
+    # a path from .env or the shell may start with ~
+    return os.path.normpath(os.path.expanduser(os.getenv(name) or default))
+
+
+DATA_DIR = _env_path("FORTIS_DATA_DIR", _default_data_dir())
 
 
 class Settings:
     # ---- Engine (llama.cpp) ----
     # Models are GGUF files managed by engine/model_manager.py, stored under
     # DATA_DIR/models. OLLAMA_* env vars are no longer used.
-    models_dir: str = os.getenv("FORTIS_MODELS_DIR", os.path.join(DATA_DIR, "models"))
+    models_dir: str = _env_path("FORTIS_MODELS_DIR", os.path.join(DATA_DIR, "models"))
     default_model_tier: str = os.getenv("FORTIS_MODEL_TIER", "auto")
     n_ctx: int = _env_int("FORTIS_N_CTX", "8192")
     n_gpu_layers: int = _env_int("FORTIS_N_GPU_LAYERS", "-1")  # -1 = engine decides
@@ -90,10 +95,10 @@ class Settings:
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
 
     # ---- Storage ----
-    chroma_persist_dir: str = os.getenv("CHROMA_PERSIST_DIR", os.path.join(DATA_DIR, "chroma"))
-    upload_dir: str = os.getenv("UPLOAD_DIR", os.path.join(DATA_DIR, "uploads"))
-    report_dir: str = os.getenv("REPORT_DIR", os.path.join(DATA_DIR, "reports"))
-    db_path: str = os.getenv("DB_PATH", os.path.join(DATA_DIR, "engagements.sqlite3"))
+    chroma_persist_dir: str = _env_path("CHROMA_PERSIST_DIR", os.path.join(DATA_DIR, "chroma"))
+    upload_dir: str = _env_path("UPLOAD_DIR", os.path.join(DATA_DIR, "uploads"))
+    report_dir: str = _env_path("REPORT_DIR", os.path.join(DATA_DIR, "reports"))
+    db_path: str = _env_path("DB_PATH", os.path.join(DATA_DIR, "engagements.sqlite3"))
 
     # ---- RAG budgets ----
     max_context_tokens: int = _env_int("MAX_CONTEXT_TOKENS", "6000")
