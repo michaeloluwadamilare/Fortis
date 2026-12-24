@@ -48,7 +48,7 @@ def test_index_lists_whole_frameworks_within_budget():
     assert sum(count_tokens(line) for line in lines) <= 700
     listed = {h["metadata"]["framework"] for h in index}
     for fw in listed:
-        assert len([h for h in index if h["metadata"]["framework"] == fw]) == len(vectorstore.list_framework_controls(fw))
+        assert len([h for h in index if h["metadata"]["framework"] == fw]) == len(grounding.listed_controls(fw))
     assert "OWASP_TOP10" in listed and "NIST_800-53" not in listed
 
 
@@ -111,7 +111,7 @@ def test_whole_document_question_gets_no_index(monkeypatch):
 
 
 def test_framework_too_big_for_the_budget_is_skipped_not_the_rest():
-    cost = {fw: sum(count_tokens(grounding.format_index_entry(h)) for h in vectorstore.list_framework_controls(fw))
+    cost = {fw: sum(count_tokens(grounding.format_index_entry(h)) for h in grounding.listed_controls(fw))
             for fw in grounding.INDEX_FRAMEWORKS}
     assert cost["NIST_800-53"] > cost["CWE_TOP25"]
     budget = count_tokens(grounding.INDEX_HEADER) + sum(cost.values()) - cost["NIST_800-53"]
@@ -172,3 +172,23 @@ def test_valid_but_wrong_owasp_id_is_moved():
     assert changes == [{"title": "Server-Side Request Forgery (SSRF)", "framework": "OWASP_TOP10",
                         "from": "A09:2025", "to": "A01:2025", "reason": "OWASP 2025 maps the named weakness here"}]
     assert findings[0].control_id == "A01:2025" and findings[1].control_id == "AC-3"
+
+
+def test_cis_safeguards_are_cis_controls_but_not_listed():
+    ids = grounding.known_ids()
+    assert "CIS_BENCHMARKS" not in ids
+    assert {"CIS-13", "5.2"} <= ids["CIS_CONTROLS"]
+    listed = [h["metadata"]["control_id"] for h in grounding.listed_controls("CIS_CONTROLS")]
+    assert listed == [f"CIS-{n}" for n in range(1, 19)]
+
+
+def test_changed_seed_replaces_built_in_and_retired_framework_is_removed():
+    vectorstore.seed_framework_chunks("TEST_FW", [{"id": "T-1", "text": "one"}])
+    vectorstore.seed_framework_chunks("TEST_FW", [{"id": "T-1", "text": "one"}, {"id": "T-2", "text": "two"}])
+    assert len(vectorstore.list_framework_controls("TEST_FW")) == 2
+    vectorstore.load_verbatim_framework_document("TEST_VERBATIM", "doc.pdf", ["official text"])
+    vectorstore.seed_framework_chunks("TEST_VERBATIM", [{"id": "V-1", "text": "seed"}])
+    assert vectorstore.list_framework_controls("TEST_VERBATIM")[0]["text"] == "official text"
+    seed_all_frameworks()
+    assert vectorstore.list_framework_controls("TEST_FW") == []
+    assert len(vectorstore.list_framework_controls("TEST_VERBATIM")) == 1

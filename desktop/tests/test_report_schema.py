@@ -25,7 +25,8 @@ def test_schema_accepts_every_seeded_framework():
 @pytest.mark.parametrize(
     "raw, expected",
     [
-        ("CIS_BENCHMARKS CIS-8 (CIS Controls v8.1)", ("CIS_BENCHMARKS", "CIS-8")),
+        ("CIS_BENCHMARKS CIS-8 (CIS Controls v8.1)", ("CIS_CONTROLS", "CIS-8")),
+        ("CIS Benchmarks CIS-13", ("CIS_CONTROLS", "CIS-13")),
         ("OWASP_TOP10 A06:2025 (OWASP Top 10:2025)", ("OWASP_TOP10", "A06:2025")),
         ("NIST_800-53 AC-3 (NIST SP 800-53 Rev.5)", ("NIST_800-53", "AC-3")),
         ("[NIST_CSF PR.AC-1]", ("NIST_CSF", "PR.AC-1")),
@@ -66,7 +67,7 @@ def test_unknown_framework_does_not_reject_report():
         "overall_risk_rating": "High",
         "recommendations_summary": ["r"],
     })
-    assert report.findings[0].framework == "CIS_BENCHMARKS"
+    assert report.findings[0].framework == "CIS_CONTROLS"
     assert report.findings[1].framework is None
     assert report.findings[1].control_id is None
 
@@ -76,7 +77,7 @@ def test_control_id_notes_are_stripped_including_nested():
         framework="CIS_BENCHMARKS 3.4 (CIS Controls v8.1)",
         control_id="CIS-12 (CIS Controls v8.1 (paraphrased))",
     ))
-    assert f.framework == "CIS_BENCHMARKS"
+    assert f.framework == "CIS_CONTROLS"
     assert f.control_id == "CIS-12"
 
 

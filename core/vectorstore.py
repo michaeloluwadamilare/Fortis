@@ -72,13 +72,14 @@ def seed_framework_chunks(framework: str, chunks: List[Dict[str, str]], force: b
     loading verbatim official text over the built-in paraphrased seed)."""
     if not chunks:
         return
+    ids = [f"{framework}::{c['id']}" for c in chunks]
     existing = _frameworks.get(where={"framework": framework})
     if existing["ids"]:
-        if not force:
-            return  # already seeded, leave as-is
+        built_in = all(m.get("source_type") == "built_in" for m in existing["metadatas"])
+        if not force and not (built_in and set(existing["ids"]) != set(ids)):
+            return  # already seeded (or a verbatim document), leave as-is
         _frameworks.delete(ids=existing["ids"])
 
-    ids = [f"{framework}::{c['id']}" for c in chunks]
     texts = [c["text"] for c in chunks]
     metadatas = []
     for c in chunks:
@@ -90,6 +91,15 @@ def seed_framework_chunks(framework: str, chunks: List[Dict[str, str]], force: b
     embeddings = embed_texts(texts)
     _frameworks.add(ids=ids, embeddings=embeddings, documents=texts, metadatas=metadatas)
     bm25_index.mark_dirty(FRAMEWORKS_COLLECTION)
+
+
+def remove_builtin_frameworks_except(frameworks: List[str]) -> None:
+    """Drops built-in seed entries of frameworks no longer shipped; verbatim documents stay."""
+    existing = _frameworks.get(where={"source_type": "built_in"})
+    stale = [i for i, m in zip(existing["ids"], existing["metadatas"]) if m.get("framework") not in frameworks]
+    if stale:
+        _frameworks.delete(ids=stale)
+        bm25_index.mark_dirty(FRAMEWORKS_COLLECTION)
 
 
 def load_verbatim_framework_document(framework: str, source_name: str, chunks: List[str]) -> int:

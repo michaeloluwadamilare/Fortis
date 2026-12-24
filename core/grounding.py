@@ -97,6 +97,15 @@ def _covers(hit: Dict) -> str:
     return f" (covers: {entry['covers']})" if entry else ""
 
 
+_SAFEGUARD_RE = re.compile(r"^\d+\.\d+$")
+
+
+def listed_controls(framework: str) -> List[Dict]:
+    """A framework's controls for full lists and the index; CIS safeguards (5.2, ...) come only from retrieval."""
+    return [h for h in vectorstore.list_framework_controls(framework)
+            if not (framework == "CIS_CONTROLS" and _SAFEGUARD_RE.match(str(h["metadata"].get("control_id"))))]
+
+
 def named_frameworks(text: str) -> List[str]:
     return [fw for fw, pattern in _NAMED_FRAMEWORKS.items() if pattern.search(text or "")]
 
@@ -134,7 +143,7 @@ def select_controls(
     Full: every control of a framework the question names, then the retrieved
     hits. Index: ID + title of the INDEX_FRAMEWORKS, so real IDs are on hand."""
     full, index, seen, used = [], [], set(), 0
-    candidates = [h for fw in named_frameworks(question) for h in vectorstore.list_framework_controls(fw)]
+    candidates = [h for fw in named_frameworks(question) for h in listed_controls(fw)]
     for hit in candidates + list(question_hits):
         cost = count_tokens(format_control(hit))
         if _key(hit) not in seen and used + cost <= budget_tokens:
@@ -143,7 +152,7 @@ def select_controls(
             used += cost
     used += count_tokens(INDEX_HEADER)
     for fw in INDEX_FRAMEWORKS if index_frameworks is None else index_frameworks:
-        entries = [h for h in vectorstore.list_framework_controls(fw) if _key(h) not in seen]
+        entries = [h for h in listed_controls(fw) if _key(h) not in seen]
         cost = sum(count_tokens(format_index_entry(h)) for h in entries)
         if used + cost > budget_tokens:
             continue  # whole frameworks only, so a listed framework is complete

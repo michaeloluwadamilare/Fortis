@@ -1,7 +1,7 @@
 import json
 import os
 
-from ..vectorstore import seed_framework_chunks
+from ..vectorstore import remove_builtin_frameworks_except, seed_framework_chunks
 
 _DIR = os.path.dirname(__file__)
 
@@ -10,7 +10,6 @@ _FILES = {
     "OWASP_TOP10": "owasp_top10.json",
     "CIS_CONTROLS": "cis_controls.json",
     "MITRE_ATTACK": "mitre_attack.json",
-    "CIS_BENCHMARKS": "cis_benchmarks.json",
     "ISO_27001": "iso_27001.json",
     "PCI_DSS": "pci_dss.json",
     "SOC_2": "soc2_tsc.json",
@@ -24,9 +23,10 @@ _FILES = {
 def seed_all_frameworks() -> None:
     for framework, filename in _FILES.items():
         path = os.path.join(_DIR, filename)
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             entries = json.load(f)
         seed_framework_chunks(framework, entries)
+    remove_builtin_frameworks_except(list(_FILES))
 
 
 FRAMEWORK_NAMES = list(_FILES.keys())

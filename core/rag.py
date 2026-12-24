@@ -97,7 +97,7 @@ def _gap_review() -> str:
     """Review steps and the CIS Control and CSF area titles, so absent topics get checked."""
     lines = [_GAP_REVIEW, "Areas to check:"]
     for fw in _GAP_REVIEW_AREAS:
-        entries = vectorstore.list_framework_controls(fw)
+        entries = grounding.listed_controls(fw)
         if entries:
             lines.append(f"{fw}: " + "; ".join(
                 f"{h['metadata'].get('control_id')} {grounding.control_title(h)}" for h in entries))

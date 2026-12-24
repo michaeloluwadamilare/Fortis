@@ -41,8 +41,8 @@
 - **[macOS]** First generated report (before Issues 4–5): every Evidence section is empty, all findings rated High, all mapped to CIS_BENCHMARKS with CIS Controls IDs, Telnet remediation is wrong, and the obvious issues (`admin123`, `snmp_community: public`, `syslog_server: 0.0.0.0`) are not quoted.
 - **[Windows, Qwen3.5 4B]** Whole-policy gap answers still miss most planted gaps (core recall about 0.3 after Issue 35) and call some covered areas missing, e.g. "Missing Penetration Testing" when section 9.3 covers it. Issue 35 doubled both the real gaps found and these false claims.
 - **[Windows, Qwen3.5 4B]** Chat answers still put some weaknesses under the wrong OWASP category after Issue 36, most often hard-coded credentials (CWE-798) under A04 instead of A07; about 3 in 10 CWE/OWASP pairs disagree with the official mapping. Reports are corrected after generation, chat answers are not. Only OWASP mappings are checked for fit; CIS, NIST and CWE mappings are still checked only for existence.
-- **[Windows, Qwen3.5 4B]** Reports sometimes label a CIS Controls ID as `CIS_BENCHMARKS` (e.g. `CIS_BENCHMARKS CIS-13`). It is re-mapped before saving, so the final report is valid, but it lowers mapping validity as written (Issue 27).
-- **[Windows, Qwen3.5 4B]** Code-role answers think aloud about CWE IDs that aren't in the library (Issue 31). The `cti` role has the same "where confident" wording for ATT&CK IDs; not yet tested.
+- **[Windows, Qwen3.5 4B]** Code-role answers think aloud about CWE IDs that aren't in the library (Issue 31). In `enh6`, one lab4-q03 answer listed CWE-403, CWE-404, … until the context ran out; the loop guard (Issue 21) doesn't catch it because every line differs. The `cti` role has the same "where confident" wording for ATT&CK IDs; not yet tested.
+- **[Windows]** The test suite failed twice in a row on 2026-12-24 (67 tests, from `chromadb.errors.InternalError: Error creating hnsw segment reader: Nothing found on disk`, first in `test_chat_history.py`, which runs before the Issue 37 tests), right after an eval and a GPU replay. It didn't recur in 24 later runs (9 full suites, 15 of that module alone) or in 6 runs of the code before Issue 37. Cause unknown; each run uses a fresh temporary store.
 - **[Both]** The report severity scale (Issue 30) hasn't been checked on an engagement where a report said High; the eval reports never disagreed.
 
 ## Checks with no failure
@@ -607,3 +607,25 @@
   - Mean latency: chat 10.7 s → 11.3 s, reports 13.5 s → 13.3 s.
 - **Tests:** 8 new (table, notes, fit rule, re-mapping, both scores, dataset categories). Full suite: 356 passed.
 - **Commit:** "Check OWASP mappings against the official CWE mapping"
+
+### 37. `CIS_BENCHMARKS` held CIS Controls, not CIS Benchmarks
+
+- **Date:** 2026-12-24
+- **Step:** The known issue "reports sometimes label a CIS Controls ID as `CIS_BENCHMARKS`" (Issue 27)
+- **Error:** Reports cited `CIS_BENCHMARKS CIS-4`, `CIS-8`, `CIS-12` and `CIS-13`: 6 to 12 times per eval run from the baseline to `enh3c`, invalid whenever the control was above 10 (e.g. `CIS_BENCHMARKS CIS-13` in lab3-r02). Chat prompts also showed CIS Controls safeguards under that label, e.g. `[CIS_BENCHMARKS 7.2 (CIS Controls v8.1)]` in lab2-q04, lab5-q01 and lab5-q02, and the model copied it into one `enh4` answer.
+- **Cause:** a data bug. `cis_benchmarks.json` never held CIS Benchmarks (the product-specific hardening guides, such as the Cisco IOS Benchmark). It held CIS Controls v8.1: copies of controls 1–10 plus 24 of their safeguards, all with version "CIS Controls v8.1". So one standard reached the model under two names, and the copy under the wrong name stopped at control 10.
+- **Fix:**
+  - The 24 safeguards (1.1, 5.2, 7.2, …) moved into `cis_controls.json`; the duplicate controls and `cis_benchmarks.json` are gone, so the library has 11 frameworks.
+  - `CIS_BENCHMARKS` is no longer a framework name in the report schema or prompts. If the model or an old report still writes it, it is read as `CIS_CONTROLS`, so `CIS_BENCHMARKS CIS-13` becomes a valid mapping.
+  - Full CIS lists, the ID index and the policy gap review (Issue 35) show only the 18 top-level controls. Safeguards reach a prompt only through retrieval, so prompt sizes are unchanged.
+  - Existing installs: at startup a built-in framework whose IDs changed is re-seeded, and built-in entries of frameworks no longer shipped are removed. Before, a framework already in the store was never re-seeded, so editing a seed file did nothing on an existing install. Official documents loaded with `core/frameworks/loader.py` are left alone.
+- **Checked:**
+  - On a copy of the real Windows store: 18 CIS Controls + 34 `CIS_BENCHMARKS` entries → 42 CIS Controls, 367 → 357 framework entries in all. A search for "use unique passwords" returns `CIS_CONTROLS 5.2`.
+  - Full eval `20261224-1620_enh6-cis-controls-merge` against `enh5b-owasp-fit-index`:
+    - chat prompts with the label 9 → 0 (3 cases × 3 runs); answers and raw report output mention it 0 times;
+    - report CIS mappings all `CIS_CONTROLS` and valid (12, including 4 × CIS-13); report OWASP fit after grounding 30 → 31 of 32;
+    - 24 of 36 chat answers are identical. The 3 cases above changed only by the label. lab4-q03's prompt changed by one retrieved MITRE tactic (TA0002 → TA0011), because the framework collection changed and with it the keyword-search statistics.
+  - lab4-q03 fell from 0.92 to 0.82 core recall, and one answer ran away listing CWE IDs until the context ran out (see Known issues). A replay of both prompts (8 seeds each) shows this was a bad draw: 0 cut-offs either way, core recall 0.89 vs 0.88, consistent CWE/OWASP pairs 67% vs 64%.
+  - No report has used the label since `enh3d` (reports now map nearly everything to OWASP), so the eval can't show a report gain; the evidence is the data fix and the label disappearing from prompts.
+- **Tests:** 3 new (the alias, safeguards valid but not listed, re-seeding a changed framework and removing a retired one while a verbatim document stays), 4 updated. They fail on the old code. Full suite: 359 passed, but one run failed in Chroma first (see Known issues).
+- **Commit:** "Merge the CIS_BENCHMARKS seed into CIS Controls, where it belongs"
