@@ -394,3 +394,25 @@ def test_report_still_made_when_the_answer_fails(client, monkeypatch):
     resp = client.post("/chat/stream", json={"engagement_id": eng["id"], "message": MIXED})
     assert resp.status_code == 200
     assert resp.text.index("Could not answer the question") < resp.text.index("Security report generated")
+
+
+@pytest.mark.parametrize("text", [
+    "What should I write in the report?",
+    "How do I export a PDF report?",
+    "Should I generate a report now?",
+    "Why does the report say High?",
+])
+def test_question_about_a_report_is_not_a_request(text):
+    from core.report_intent import detect_report_request
+    assert detect_report_request(text) is None
+
+
+@pytest.mark.parametrize("text,fmt", [
+    ("Can you generate a PDF report?", "pdf"),
+    ("Could you write a report on the IAM issues?", "docx"),
+    ("Is it possible to generate a report?", "docx"),
+    ("What is the top risk and generate a pdf report", "pdf"),
+])
+def test_polite_and_mixed_requests_are_still_reports(text, fmt):
+    from core.report_intent import detect_report_request
+    assert detect_report_request(text) == fmt

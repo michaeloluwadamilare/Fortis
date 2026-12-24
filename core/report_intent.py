@@ -5,8 +5,8 @@ placeholder-report gate live here so the direct route (/report/generate) and
 the conversational path cannot drift apart.
 
 Slash-command compatibility: the chat UI only treats "/report" as a report
-request, so the UI-side detector (looksLikeReportRequest) must stay aligned
-with detect_report_request below.
+request. Its detector (looksLikeReportRequest) only starts the progress poll,
+which stays hidden until a report runs, so it may be looser than this one.
 """
 import os
 import re
@@ -37,6 +37,8 @@ def detect_report_request(text: str, default_format: str = "docx") -> Optional[s
     t = (text or "").lower()
     if not (_REPORT_ACTION_RE.search(t) and _REPORT_DELIVERABLE_RE.search(t)):
         return None
+    if not any(_asks_for_report(c, first) for c, first in _clauses(t)):
+        return None  # e.g. "What should I write in the report?" is a question about one
     if any(k in t for k in _PPTX_HINTS):
         return "pptx"
     if "pdf" in t:
@@ -57,6 +59,24 @@ _ASK_RE = re.compile(r"^(?:" + _ASK_WORDS + r")\b", re.I)
 _WH_RE = re.compile(r"^(?:" + _WH_WORDS + r")\b", re.I)
 
 
+_POLITE_RE = re.compile(r"^(?:can|could|would|will)\s+(?:you|i|we)\b|^(?:is it possible|are you able)\b", re.I)
+
+
+def _clauses(text: str):
+    """(clause, starts its sentence) for each sentence and conjunction-joined part."""
+    for sentence in _SENTENCE_SPLIT_RE.split(text or ""):
+        for i, part in enumerate(_CONJUNCTION_SPLIT_RE.split(sentence.strip())):
+            clause = _LEAD_RE.sub("", part.strip())
+            if clause:
+                yield clause, i == 0
+
+
+def _asks_for_report(clause: str, starts_sentence: bool) -> bool:
+    if not (_REPORT_ACTION_RE.search(clause) and _REPORT_DELIVERABLE_RE.search(clause)):
+        return False
+    return not (starts_sentence and _WH_RE.match(clause) and not _POLITE_RE.match(clause))
+
+
 def _is_question(clause: str, starts_sentence: bool) -> bool:
     # "...and is short" or "...and how to fix them" stay part of the report request
     return clause.endswith("?") or bool(_ASK_RE.match(clause)) or (starts_sentence and bool(_WH_RE.match(clause)))
@@ -69,15 +89,11 @@ def split_report_message(text: str):
     """(text for the report, question to answer in chat or None). A message such
     as "Which rule is riskiest? Also generate a PDF report." asks for both."""
     report, questions = [], []
-    for sentence in _SENTENCE_SPLIT_RE.split(text or ""):
-        for i, part in enumerate(_CONJUNCTION_SPLIT_RE.split(sentence.strip())):
-            clause = _LEAD_RE.sub("", part.strip())
-            if not clause:
-                continue
-            if detect_report_request(clause) is None and _is_question(clause, i == 0):
-                questions.append(clause)
-            else:
-                report.append(clause)
+    for clause, first in _clauses(text):
+        if not _asks_for_report(clause, first) and _is_question(clause, first):
+            questions.append(clause)
+        else:
+            report.append(clause)
     if not report or not questions:
         return text, None
     return " ".join(report), " ".join(questions)
