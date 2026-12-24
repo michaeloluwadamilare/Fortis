@@ -10,7 +10,7 @@ from .. import report_intent as ri
 from ..config import settings
 from ..condense import condense_query
 from ..rag import ROLE_PRESETS
-from ..structured import FORMAT_INSTRUCTIONS, REPAIR_INSTRUCTIONS, detect_structured_output_request, reply_has_valid_diagram, is_valid_gfm_table
+from ..structured import FORMAT_INSTRUCTIONS, REPAIR_INSTRUCTIONS, detect_structured_output_request, reply_has_valid_diagram, is_valid_gfm_table, repair_mermaid_blocks
 from .report import generate_report_result
 from engine import chat, chat_stream
 
@@ -47,14 +47,16 @@ async def run_structured_turn(engagement_id: str, message: str, history, intent:
     messages = rag.build_chat_messages(engagement_id, message, history, role=role)
     messages[-1]["content"] += "\n\n" + FORMAT_INSTRUCTIONS[intent]
     reply = await chat(messages)
-    
+    if intent == "diagram":
+        reply = repair_mermaid_blocks(reply)
     valid = reply_has_valid_diagram(reply) if intent == "diagram" else is_valid_gfm_table(reply)
     if not valid:
         repair_history = history[-12:] + [{"role": "assistant", "content": reply}]
         messages = rag.build_chat_messages(engagement_id, REPAIR_INSTRUCTIONS[intent], repair_history, role=role)
         messages[-1]["content"] += "\n\nOriginal request: " + message
         reply = await chat(messages)
-    
+        if intent == "diagram":
+            reply = repair_mermaid_blocks(reply)
     return reply
 
 

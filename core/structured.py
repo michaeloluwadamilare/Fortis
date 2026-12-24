@@ -61,7 +61,9 @@ FORMAT_INSTRUCTIONS: Dict[str, str] = {
         "characters in double quotes, e.g. FW[\"Perimeter Firewall\"].\n"
         "- Edges: `-->` for flow, `-.->` for trust/data boundaries, and "
         "`-->|label|` for a short edge label.\n"
-        "- Group zones with `subgraph Name[\"Zone label\"]` ... `end`.\n"
+        "- Group zones with `subgraph Name[\"Zone label\"]` ... `end`; a subgraph's ID "
+        "must differ from every node ID (e.g. subgraph DMZZone, node DMZ).\n"
+        "- Quote edge labels that contain brackets: `-->|\"PERMIT_ALL (any)\"|`.\n"
         "- Never use the newer shape syntax like A@{ shape: cyl }, icons, images, "
         "or backtick markdown inside labels.\n"
         "- Keep the diagram under about 15 nodes.\n"
@@ -114,6 +116,40 @@ def extract_mermaid_blocks(reply: str) -> List[str]:
     return [b.strip() for b in blocks]
 
 
+_SUBGRAPH_ID_RE = re.compile(r"^(\s*subgraph\s+)([A-Za-z_][\w-]*)", re.M)
+_EDGE_LABEL_RE = re.compile(r'\|([^|"\n]*[()\[\]{}][^|"\n]*)\|')  # brackets in an unquoted -->|label|
+
+
+def _defines_node(code: str, ident: str) -> bool:
+    body = _SUBGRAPH_ID_RE.sub(r"\1", re.sub(r'"[^"\n]*"', '""', code))  # label text is not an ID
+    return bool(re.search(r"(?<![\w\"-])" + re.escape(ident) + r"\s*[\[\(\{>]", body))
+
+
+def _subgraph_clashes(code: str) -> List[str]:
+    """Subgraph IDs also used as a node ID, which mermaid rejects ("would create a cycle")."""
+    return [ident for _, ident in _SUBGRAPH_ID_RE.findall(code) if _defines_node(code, ident)]
+
+
+def repair_mermaid(code: str) -> str:
+    """Fixes the two errors the model makes most: a subgraph sharing a node's ID,
+    and brackets in an unquoted edge label."""
+    if not code:
+        return code
+    for ident in _subgraph_clashes(code):
+        new = ident + "_zone"
+        while re.search(r"(?<![\w-])" + re.escape(new) + r"(?![\w-])", code):
+            new += "_"
+        code = re.sub(r"^(\s*subgraph\s+)" + re.escape(ident) + r"(?![\w-])", r"\g<1>" + new, code, flags=re.M)
+    return _EDGE_LABEL_RE.sub(lambda m: '|"' + m.group(1).strip() + '"|', code)
+
+
+def repair_mermaid_blocks(reply: str) -> str:
+    if not reply:
+        return reply
+    return re.sub(r"(```mermaid\s*\n)(.*?)(```)", lambda m: m.group(1) + repair_mermaid(m.group(2)) + m.group(3),
+                  reply, flags=re.DOTALL)
+
+
 def is_valid_mermaid(code: str) -> bool:
     if not code or not code.strip():
         return False
@@ -130,6 +166,8 @@ def is_valid_mermaid(code: str) -> bool:
     if joined.count("(") != joined.count(")"):
         return False
     if joined.count('"') % 2 != 0:
+        return False
+    if _subgraph_clashes(joined) or _EDGE_LABEL_RE.search(joined):
         return False
     return True
 

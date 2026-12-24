@@ -33,7 +33,7 @@ from .config import settings
 from engine import chat
 from .reports.schema import SecurityReport
 from .token_utils import count_tokens
-from .structured import is_valid_mermaid
+from .structured import is_valid_mermaid, repair_mermaid
 
 logger = logging.getLogger(__name__)
 
@@ -283,6 +283,7 @@ def _parse_json_response(text: str) -> Dict:
         text = re.sub(r",(\s*[}\]])", r"\1", text)
         data = json.loads(text)
     if "diagram" in data and data["diagram"] is not None:
+        data["diagram"] = repair_mermaid(data["diagram"])
         if not is_valid_mermaid(data["diagram"]):
             logger.warning("Invalid mermaid diagram in LLM response; setting to None")
             data["diagram"] = None

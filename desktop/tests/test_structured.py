@@ -277,3 +277,42 @@ def test_orchestrator_answers_question_sent_with_report_request(monkeypatch):
     assert asked == ["Is Telnet enabled on the firewall?"]
     assert focus == [("pdf", "generate a pdf report.")]
     assert result["text"].index("Answer text") < result["text"].index("Report summary")
+
+
+# from lab5-q02 in the reply-floor eval: mermaid rejects each ("would create a cycle", parse error)
+_CLASH = 'flowchart TD\n    subgraph Internet["Internet Zone"]\n        Internet["Internet"]\n    end\n    Internet --> FW["Firewall"]'
+_LABEL = 'flowchart TD\n    Attacker["Attacker"] -->|PERMIT_ALL (Unfiltered)| FW["Firewall"]'
+
+
+def test_mermaid_that_mermaid_rejects_is_invalid():
+    assert not is_valid_mermaid(_CLASH)
+    assert not is_valid_mermaid(_LABEL)
+
+
+def test_subgraph_label_text_is_not_a_node_id():
+    code = 'flowchart TD\n    subgraph LAN["Internal LAN (10.0.0.0/24)"]\n        Admin["Admin"]\n    end\n    FW["FW"] --> LAN'
+    assert is_valid_mermaid(code)
+
+
+def test_repair_renames_the_subgraph_and_quotes_the_label():
+    from core.structured import repair_mermaid
+    fixed = repair_mermaid(_CLASH)
+    assert "subgraph Internet_zone[" in fixed and 'Internet["Internet"]' in fixed and "Internet --> FW" in fixed
+    assert is_valid_mermaid(fixed)
+    assert '-->|"PERMIT_ALL (Unfiltered)"|' in repair_mermaid(_LABEL)
+    assert repair_mermaid('flowchart LR\n    A["a"] -->|ok| B["b"]') == 'flowchart LR\n    A["a"] -->|ok| B["b"]'
+
+
+def test_run_structured_turn_repairs_without_a_second_call(monkeypatch):
+    from core.routers.chat import run_structured_turn
+    import core.routers.chat as chat_module
+    calls = []
+
+    async def fake_chat(messages, temperature=0.2, json_mode=False):
+        calls.append(1)
+        return "Diagram:\n```mermaid\n" + _CLASH + "\n```"
+
+    monkeypatch.setattr(chat_module, "chat", fake_chat)
+    monkeypatch.setattr("core.rag.build_chat_messages", lambda eid, msg, hist, role=None: [{"role": "user", "content": msg}])
+    result = asyncio.run(run_structured_turn("test-eng", "draw a diagram", [], "diagram"))
+    assert len(calls) == 1 and reply_has_valid_diagram(result)
