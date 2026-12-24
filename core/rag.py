@@ -65,6 +65,14 @@ _SYSTEM_AND_QUESTION_TOKENS = 700
 _CONTEXT_UNDERCOUNT = 1.3  # count_tokens undercounts control ID lists by about a third
 _FRAMEWORK_BUDGET_WHOLE_DOC = 750  # what the prompt reserve leaves after persona and question
 _WHOLE_DOC_INDEX: list = []  # no ID index: it steered policy answers towards generic framework gaps
+_GAP_REVIEW = """=== How to review a complete document for gaps ===
+1. Work out what a document of this kind must cover (for a security policy, the areas listed below).
+2. For each area, find the section that covers it. If no section does, that is a gap: say "no section covers ...".
+3. For each requirement that exists, compare it with current guidance. It is a gap only if it is weaker than or \
+contradicts that guidance; a requirement that already meets common practice is not a gap.
+4. List every gap you find, most severe first, each with its section (or "no section"), why it matters and the fix. \
+Do not stop at a fixed number."""
+_GAP_REVIEW_AREAS = ["CIS_CONTROLS", "NIST_CSF"]
 
 
 def is_whole_document_question(query: str) -> bool:
@@ -83,6 +91,17 @@ def _whole_documents(engagement_id: str, reserved_tokens: int) -> Optional[List[
                 return None
             hits.append({"text": text, "metadata": {"filename": filename, "chunk_index": i}})
     return hits or None
+
+
+def _gap_review() -> str:
+    """Review steps and the CIS Control and CSF area titles, so absent topics get checked."""
+    lines = [_GAP_REVIEW, "Areas to check:"]
+    for fw in _GAP_REVIEW_AREAS:
+        entries = vectorstore.list_framework_controls(fw)
+        if entries:
+            lines.append(f"{fw}: " + "; ".join(
+                f"{h['metadata'].get('control_id')} {grounding.control_title(h)}" for h in entries))
+    return "\n".join(lines)
 
 
 def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0) -> str:
@@ -115,8 +134,10 @@ def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0
     if is_whole_document_question(query):
         full = _whole_documents(engagement_id, reserved_tokens)
         if full is not None:
-            controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_WHOLE_DOC, _WHOLE_DOC_INDEX)
-            return _format_context(full, controls, complete=True)
+            review = _gap_review()
+            budget = max(0, _FRAMEWORK_BUDGET_WHOLE_DOC - count_tokens(review))  # both come out of the prompt reserve
+            controls = grounding.select_controls(query, framework_hits, budget, _WHOLE_DOC_INDEX)
+            return _format_context(full, controls, complete=True, review=review)
         controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_WHOLE_DOC, _WHOLE_DOC_INDEX)
         return _format_context(user_hits, controls, complete=False, partial_gap_warning=True)
     controls = grounding.select_controls(query, framework_hits, _chat_framework_budget(user_hits))
@@ -130,7 +151,7 @@ def _chat_framework_budget(user_hits) -> int:
     return max(400, min(_FRAMEWORK_BUDGET_TOKENS, int(room)))
 
 
-def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bool = False) -> str:
+def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bool = False, review: str = "") -> str:
     """controls: (full entries, index entries) from grounding.select_controls."""
     parts = []
     if user_hits and complete:
@@ -151,6 +172,8 @@ def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bo
     else:
         parts.append("=== No uploaded documents matched this query ===")
 
+    if review:
+        parts.append(review)
     if controls[0] or controls[1]:
         parts.append("\n=== Relevant framework controls ===")
         parts.append("\n".join(grounding.format_controls(*controls)))

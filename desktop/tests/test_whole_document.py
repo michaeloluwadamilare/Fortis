@@ -53,3 +53,24 @@ def test_chat_history_counts_against_the_budget(monkeypatch):
     history = [{"role": "user", "content": "x" * 4 * settings.n_ctx}]
     messages = rag.build_chat_messages(eng, "What are the gaps in this policy?", history)
     assert "not in the sections reviewed" in messages[-1]["content"]
+
+
+def test_complete_document_gets_the_gap_review_areas(monkeypatch):
+    monkeypatch.setattr(settings, "rag_level", "standard")
+    eng = "whole-doc-review"
+    _upload(eng)
+    block = rag.build_context_block(eng, "What are the biggest security gaps in this policy?")
+    review = block.index("How to review a complete document for gaps")
+    assert block.index(f"[policy.txt — chunk {len(SECTIONS) - 1}]") < review
+    assert "CIS-1 Inventory and Control of Enterprise Assets" in block[review:]
+    assert "GV.SC" in block[review:]
+
+
+def test_excerpts_get_no_gap_review(monkeypatch):
+    monkeypatch.setattr(settings, "rag_level", "standard")
+    monkeypatch.setattr(settings, "n_ctx", 3600)
+    eng = "whole-doc-review-too-big"
+    _upload(eng)
+    block = rag.build_context_block(eng, "What are the gaps in this policy?")
+    assert "not in the sections reviewed" in block
+    assert "How to review a complete document" not in block
