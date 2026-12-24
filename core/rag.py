@@ -149,6 +149,22 @@ def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bo
 
 
 _LLM_HISTORY_WINDOW = 16  # messages sent to the model, regardless of archive size
+_CONTEXT_UNDERCOUNT = 1.3  # count_tokens undercounts control ID lists by about a third
+
+
+def _fit_history(history: List[Dict[str, str]], room: int) -> List[Dict[str, str]]:
+    """The newest whole turns whose estimated tokens fit in room."""
+    kept, used = [], 0
+    i = len(history)
+    while i > 0:
+        start = i - 2 if i >= 2 and history[i - 2].get("role") == "user" else i - 1
+        cost = sum(count_tokens(m.get("content", "")) for m in history[start:i])
+        if used + cost > room:
+            break
+        kept[:0] = history[start:i]
+        used += cost
+        i = start
+    return kept
 
 
 def build_chat_messages(
@@ -170,17 +186,15 @@ def build_chat_messages(
     system_content = SYSTEM_PERSONA
     if role in ROLE_PRESETS:
         system_content = SYSTEM_PERSONA + "\n\n" + ROLE_PRESETS[role]
-
-    messages = [{"role": "system", "content": system_content}]
-    messages.extend(history)
-    messages.append(
-        {
-            "role": "user",
-            "content": (
-                f"{context}\n\n=== Client question ===\n{user_message}\n\n"
-                "Answer as the consultant. Cite control IDs only from the framework "
-                "controls above; use your own cybersecurity knowledge for the explanation."
-            ),
-        }
-    )
-    return messages
+    question = {
+        "role": "user",
+        "content": (
+            f"{context}\n\n=== Client question ===\n{user_message}\n\n"
+            "Answer as the consultant. Cite control IDs only from the framework "
+            "controls above; use your own cybersecurity knowledge for the explanation."
+        ),
+    }
+    # long replies (a report summary after an answer) pushed the prompt past n_ctx
+    room = (settings.n_ctx - _REPLY_RESERVE_TOKENS - count_tokens(system_content)
+            - int(count_tokens(question["content"]) * _CONTEXT_UNDERCOUNT))
+    return [{"role": "system", "content": system_content}, *_fit_history(history, room), question]

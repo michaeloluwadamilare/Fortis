@@ -379,3 +379,18 @@ def test_report_only_request_is_unchanged(client, monkeypatch):
     assert resp.status_code == 200
     assert resp.text.startswith("**Security report generated**")
     assert seen == [] and focus == ["Generate a report. Focus on the ACL."]
+
+
+def test_report_still_made_when_the_answer_fails(client, monkeypatch):
+    import core.routers.chat as chat_router
+
+    async def failing(messages, temperature=0.2):
+        raise RuntimeError("Requested tokens (8310) exceed context window of 8192")
+        yield ""
+
+    monkeypatch.setattr(chat_router, "chat_stream", failing)
+    eng = _make_engagement(client, "Chat Export Co", "Mixed Answer Fails")
+    _upload(client, eng["id"], "permit ip any any\n")
+    resp = client.post("/chat/stream", json={"engagement_id": eng["id"], "message": MIXED})
+    assert resp.status_code == 200
+    assert resp.text.index("Could not answer the question") < resp.text.index("Security report generated")

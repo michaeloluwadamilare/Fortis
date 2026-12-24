@@ -363,3 +363,15 @@
 - **Fix:** `server/static/index.html` keeps polling while no report has started, with the bar hidden, until the reply has finished. Once a report is seen running, the bar shows and clears as before. Both send paths (chat stream and slash commands) mark the reply as finished. A report-only request behaves as before, without the brief "Working…" before the report starts.
 - **Checked:** New static test in `test_ui_smoke.py` (no fixed idle count; both send paths mark the reply finished). Full suite: 323 passed. Browser check (after the Issue 26 fix): for a mixed message on Notionwave the bar stayed hidden while the answer streamed, showed during the report and cleared; "Generate a PDF report." showed and cleared the bar as before.
 - **Commit:** "Keep the report progress bar waiting while an answer streams first"
+
+### 26. Mixed message fails: "Requested tokens (8310) exceed context window of 8192"
+
+- **Date:** 2026-12-24
+- **Step:** Browser check of Issue 25, on the Notionwave engagement
+- **Error:** `RuntimeError: Requested tokens (8310) exceed context window of 8192` from `chat_stream`, inside `answer_then_report`. The stream stopped, so the report was not made either.
+- **Cause:** On the normal chat path, earlier messages (up to 16) were sent with no token limit. Only the whole-document path accounted for them. Mixed replies (answer plus report summary) are long: the saved history for that engagement was 6 messages, about 4,100 estimated tokens. Rebuilding the prompt offline and counting with the real tokenizer gave 7,769 tokens before the chat template: 3,214 for the question with its context, 433 for the system prompt, the rest history. This was not caused by the Issue 25 change. It was a gap that Issue 23's longer replies exposed.
+- **Fix:**
+  - `core/rag.py`: `build_chat_messages` keeps only the newest whole turns that fit. Room = `n_ctx` − 2,048 (reply reserve) − system prompt − 1.3 × the question block. The 1.3 allows for `count_tokens` undercounting control ID lists. On the same history the prompt is now 5,701 real tokens; the oldest turn is dropped.
+  - `core/routers/chat.py`: if the answer part of a mixed message fails, the reply says "Could not answer the question: …" and the report is still made.
+- **Checked:** 3 new tests (history trimmed to fit and newest turns kept; short history unchanged; report still made when the answer fails). The trim and answer-failure tests fail without the fix. Full suite: 326 passed. Browser check after a server restart: the same mixed message on Notionwave gave the answer and then the report, with no context error in the log.
+- **Commit:** "Fit chat history to the context window"

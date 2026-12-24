@@ -285,3 +285,29 @@ def test_chunk_text_enriched_handles_hostile_sheet_input_fast():
     assert elapsed < 5.0
     assert chunks
     assert chunks[0].startswith("[From evil.csv]")
+
+
+def _history(turns, reply_chars):
+    out = []
+    for i in range(turns):
+        out += [{"role": "user", "content": f"question {i}"},
+                {"role": "assistant", "content": f"reply {i} " + "x" * reply_chars}]
+    return out
+
+
+def test_chat_history_is_trimmed_to_fit_the_context(monkeypatch):
+    monkeypatch.setattr(rag, "build_context_block", lambda *a, **k: "c" * 2000 * 4)
+    monkeypatch.setattr(config.settings, "n_ctx", 8192)
+    msgs = rag.build_chat_messages("e", "q", _history(6, 1200 * 4))
+    kept = msgs[1:-1]
+    assert kept and len(kept) < 12
+    assert kept[0]["role"] == "user", "whole turns only"
+    assert kept[-1]["content"].startswith("reply 5"), "newest turns are kept"
+    est = sum(len(m["content"]) // 4 for m in msgs[:-1]) + int(len(msgs[-1]["content"]) // 4 * 1.3)
+    assert est <= 8192 - 2048
+
+
+def test_short_chat_history_is_kept_whole(monkeypatch):
+    monkeypatch.setattr(rag, "build_context_block", lambda *a, **k: "short context")
+    hist = _history(3, 100)
+    assert rag.build_chat_messages("e", "q", hist)[1:-1] == hist
