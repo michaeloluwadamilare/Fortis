@@ -297,6 +297,20 @@ def _parse_json_response(text: str) -> Dict:
     return data
 
 
+_FINDING_REQUIRED = ("title", "severity", "description", "evidence", "remediation")
+
+
+def _drop_malformed_findings(data: Dict) -> Dict:
+    """One bad finding (e.g. a diagram placed in the list) should not fail the whole report."""
+    findings = data.get("findings")
+    if isinstance(findings, list):
+        kept = [f for f in findings if isinstance(f, dict) and all(f.get(k) for k in _FINDING_REQUIRED)]
+        if len(kept) < len(findings):
+            logger.warning("Dropped %d malformed finding(s) from the model output", len(findings) - len(kept))
+            data["findings"] = kept
+    return data
+
+
 # ---- Flat path (small engagements) --------------------------------------
 
 async def _generate_flat(engagement_id: str, focus_instructions: str) -> SecurityReport:
@@ -318,7 +332,7 @@ async def _generate_flat(engagement_id: str, focus_instructions: str) -> Securit
         user_content += f"\n\n=== Additional client instructions ===\n{focus_instructions}"
 
     data = await _call_json(FLAT_SYSTEM_PROMPT, user_content)
-    return SecurityReport.model_validate(data)
+    return SecurityReport.model_validate(_drop_malformed_findings(data))
 
 
 # ---- Map-reduce path (large engagements) ---------------------------------
@@ -385,7 +399,7 @@ async def _generate_map_reduce(engagement_id: str, focus_instructions: str) -> S
 
     user_content = "\n\n".join(reduce_parts)
     data = await _call_json(REDUCE_SYSTEM_PROMPT, user_content)
-    return SecurityReport.model_validate(data)
+    return SecurityReport.model_validate(_drop_malformed_findings(data))
 
 
 # ---- Entry point ----------------------------------------------------------

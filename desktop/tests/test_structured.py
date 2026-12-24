@@ -324,3 +324,14 @@ def test_report_prompts_use_the_severity_scale_and_chat_does_not():
     for prompt in (analysis.FLAT_SYSTEM_PROMPT, analysis.MAP_SYSTEM_PROMPT, analysis.REDUCE_SYSTEM_PROMPT):
         assert SEVERITY_RUBRIC in prompt
     assert "Severity scale" not in rag.SYSTEM_PERSONA  # it skewed an OWASP question towards the firewall file
+
+
+def test_malformed_finding_is_dropped_not_the_report():
+    from core.analysis import _drop_malformed_findings
+    from core.reports.schema import SecurityReport
+    good = {"title": "Open ACL", "severity": "Critical", "description": "d", "evidence": "permit ip any any", "remediation": "r"}
+    data = {"title": "t", "client_context": "c", "scope": "s", "executive_summary": "e",
+            "findings": [good, {"title": "System Architecture", "description": "flowchart TD"}],
+            "overall_risk_rating": "Critical", "recommendations_summary": [], "diagram": None}
+    report = SecurityReport.model_validate(_drop_malformed_findings(data))
+    assert [f.title for f in report.findings] == ["Open ACL"]

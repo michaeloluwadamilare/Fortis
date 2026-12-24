@@ -404,3 +404,76 @@
 - **Manual scores** (12 chat cases; reports not scored because their prompts change every run): mean 1.42, against 1.33 for Enh 3b. Three are borderline 1/2 (lab2-q01, q03, q04); with those at 1 the mean is 1.17. lab2-q01 went from 1 to 2; the others are unchanged. lab4-q03 stays at 1: none cut off now, but two runs think aloud in the reply and the OWASP mappings are still wrong in places.
 - **Checked:** 2 new tests (a framework too big for the budget is skipped, not the rest; chat controls shrink with the excerpts and keep the reply floor). Both fail without the change. Full suite: 328 passed.
 - **Commit:** "Keep room for the chat reply by shrinking the ID index"
+
+### 28. "What should I write in the report?" started a report
+
+- **Date:** 2026-12-24
+- **Step:** Known issue left over from Issue 23
+- **Error:** The question was treated as a request and generated a report instead of being answered.
+- **Cause:** `detect_report_request` looked for any action word ("write") and any deliverable word ("report") anywhere in the message.
+- **Fix:** `core/report_intent.py` checks each clause (sentence, or a part joined by "and/also/then/plus"). A clause only asks for a report if it has both words and does not open as a question ("what", "how", "should", "why"…). Polite requests still count: "Can you / Could you / Would you / Will you…", "Is it possible to…". Mixed messages still give both, e.g. "What is the top risk and generate a PDF report".
+- **Checked:** 8 new tests (4 questions about a report; 4 polite or mixed requests). The 3 question tests that contain an action word fail without the fix.
+- **Commit:** "Answer questions about a report instead of generating one"
+
+### 29. Chat diagrams that pass Fortis's check but don't render
+
+- **Date:** 2026-12-24
+- **Step:** Manual scoring of `enh3c-reply-floor` (lab5-q02)
+- **Error:** None of the 3 lab5-q02 diagrams rendered, though `is_valid_mermaid` accepted them.
+- **How it was checked:** the bundled `server/static/vendor/mermaid.min.js` was run in headless Edge (`--dump-dom`) on every mermaid block from the saved eval runs (18 blocks). 9 of 18 failed:
+  - a subgraph with the same ID as a node ("Setting Internet as parent of Internet would create a cycle");
+  - brackets in an unquoted edge label (`-->|PERMIT_ALL (Unfiltered)|`);
+  - a mismatched bracket (`["Internet (Public)")`).
+- **Fix** (`core/structured.py`):
+  - `repair_mermaid` renames a clashing subgraph ID (`Internet` → `Internet_zone`) and quotes edge labels that contain brackets, with no model call.
+  - `is_valid_mermaid` now rejects both errors, so anything the repair can't fix goes to the existing model repair retry.
+  - The repair runs on chat diagram replies (`run_structured_turn`) and on report diagrams.
+  - The format instructions now say to keep subgraph and node IDs different and to quote such labels.
+  - First version flagged "LAN (" inside a subgraph's own quoted label as a node ID (4 false rejects). Fixed by ignoring quoted text.
+- **Checked:** the check now agrees with the real renderer on all 18 blocks, and after repair 16 of 18 render; the other 2 are rejected. In `enh3f-report-severity-diagrams` all 3 lab5-q02 diagrams render in Edge (0 of 3 in `enh3c`); all 3 needed the subgraph rename. 4 new tests; 2 fail without the change.
+- **Commit:** "Repair and reject mermaid diagrams that mermaid cannot render"
+
+### 30. Severity scale: in the report prompts only (chat attempt reverted)
+
+- **Date:** 2026-12-24
+- **Step:** Web UI check in Issue 23: the chat answer said Critical for `PERMIT_ALL`, the report said High
+- **Cause:** Neither the chat prompt nor the report prompts defined the severity levels.
+- **First attempt:** `core/severity.py` with a scale and examples, added to the chat prompt and the 3 report prompts. Full eval `20261224-0305_enh3d-severity-diagrams`:
+  - lab1-q01-distractor recall fell from 0.79 to 0.30. The OWASP question was answered by rating the attached firewall file; the scale's examples (permit-any rule, Telnet, plaintext credentials) describe that file.
+  - The same eval also had the code-role change in Issue 31.
+- **Second attempt:** the scale without examples, chat cases only (scratchpad run, not kept):
+  - distractor 0.64;
+  - 2 replies cut off;
+  - 4 runs thinking aloud;
+  - lab4-q03 run 3 looped on "Wait, I see CWE-327 in the list? No."
+- **Wrong claim corrected:** the first analysis said the scale moved chat ratings of PERMIT_ALL from "9 Critical, 2 High" to all Critical. Counted the same way in every run (first rating after the first PERMIT_ALL mention), chat was already Critical 8 of 8 before the scale. Reports were Critical 6 of 6 before the scale too. The mismatch seen in Issue 23 was on the report side, on another engagement.
+- **Fix kept:** the scale with examples is in the 3 report prompts only; the chat prompt is back to the committed version.
+- **Result** (`20261224-0341_enh3f-report-severity-diagrams` against `enh3c-reply-floor`):
+  - 33 of 36 chat answers identical; only lab5-q02 differs (Issue 29).
+  - Reports: PERMIT_ALL Critical in every run in both; report mappings valid as written 83 of 83 (enh3c 83 of 87); report core recall 0.85 (0.83).
+  - 1 report run failed (Issue 32).
+  - The eval can't show the severity fix working, because its reports never disagreed.
+- **To check:** a report on an engagement where it said High.
+- **Commit:** "Give report prompts one severity scale"
+
+### 31. Code-role answers think aloud (known limitation)
+
+- **Date:** 2026-12-24
+- **Error:** lab4-q03 answers argue with themselves in the reply, e.g. "Let's re-read the list... No, that's wrong" (2 of 3 runs in `enh3c`).
+- **Cause:** The code role asks for CWE IDs "where confident", while the main prompt says to cite only listed IDs. The library holds the CWE Top 25, so the model debates IDs it knows but cannot cite.
+- **Tried:** the code role was told to give the CWE ID only when it is listed, and the main prompt to give the final answer only.
+  - `enh3d`: 1 run of 3 still thought aloud, and 8 citations were not in the library.
+  - The targeted rerun (only the severity text changed): 3 of 3 runs thought aloud, one looped until the loop guard stopped it, and one was cut off.
+  - The answers swing a lot with small prompt changes.
+- **Decision:** reverted to the original wording; recorded as a known limitation. The other option, allowing real CWE IDs beyond the Top 25, would end the conflict but give up checkable IDs (Enhancement 3).
+- **Commit:** none (reverted)
+
+### 32. One malformed finding failed the whole report
+
+- **Date:** 2026-12-24
+- **Step:** `enh3f-report-severity-diagrams`, lab3-r01 run 1
+- **Error:** `HTTP 400: 2 validation errors for SecurityReport findings.11.evidence Field required ... findings.11.remediation Field required`
+- **Cause:** The model put its architecture diagram into the findings list as finding 12 (title "System Architecture", no evidence or remediation). Pydantic rejects the whole report.
+- **Fix:** `core/analysis.py` drops findings missing a required field before validating the report, and logs it. The map stage's own findings are not affected; they have no remediation field.
+- **Checked:** the saved raw output of the failed run now validates: 11 findings, overall Critical, 1 dropped. 1 new test. Full suite: 342 passed.
+- **Commit:** "Drop a malformed finding instead of failing the report"
