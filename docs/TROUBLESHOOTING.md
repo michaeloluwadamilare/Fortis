@@ -401,5 +401,6 @@
 
   - The 9 runs whose prompts didn't change (lab1-q02, and lab4-q01 and q02, the whole-document questions) gave identical answers.
   - The 4 invalid report IDs were all `CIS_BENCHMARKS CIS-13` in lab3-r02 (2 runs). The same mislabel appeared once each in Enh 3 and 3b. Report prompts change every run, so this can't be separated from noise. All were re-mapped.
+- **Manual scores** (12 chat cases; reports not scored because their prompts change every run): mean 1.42, against 1.33 for Enh 3b. Three are borderline 1/2 (lab2-q01, q03, q04); with those at 1 the mean is 1.17. lab2-q01 went from 1 to 2; the others are unchanged. lab4-q03 stays at 1: none cut off now, but two runs think aloud in the reply and the OWASP mappings are still wrong in places.
 - **Checked:** 2 new tests (a framework too big for the budget is skipped, not the rest; chat controls shrink with the excerpts and keep the reply floor). Both fail without the change. Full suite: 328 passed.
 - **Commit:** "Keep room for the chat reply by shrinking the ID index"
