@@ -1,3 +1,4 @@
+import json
 import re
 from typing import Any, Dict, List, Literal, Optional, get_args
 from pydantic import BaseModel, Field, model_validator
@@ -44,6 +45,19 @@ def normalize_framework(raw: Any) -> tuple:
     return None, None
 
 
+_ESCAPED_RE = re.compile(r'\\[n"t]')
+
+
+def _unescape_once(text: str) -> str:
+    """Undo a second layer of JSON escaping ("a\\nb" written for a line break)."""
+    if "\n" in text or not _ESCAPED_RE.search(text):
+        return text
+    try:
+        return json.loads('"' + re.sub(r'(?<!\\)"', r'\"', text) + '"')
+    except ValueError:  # e.g. a Windows path with \U, which is not an escape
+        return text
+
+
 class Finding(BaseModel):
     title: str
     severity: SeverityLevel
@@ -60,6 +74,9 @@ class Finding(BaseModel):
         if not isinstance(data, dict):
             return data
         data = dict(data)
+        for field in ("title", "description", "evidence", "remediation"):
+            if isinstance(data.get(field), str):
+                data[field] = _unescape_once(data[field])
         if isinstance(data.get("control_id"), str):
             data["control_id"] = _strip_notes(data["control_id"]) or None
         if data.get("framework") is not None:

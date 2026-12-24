@@ -342,3 +342,14 @@
 - **Checked in the web UI (http://127.0.0.1:8757, Notionwave Corp engagement):** the answer came first and named `PERMIT_ALL` on the WAN as the biggest risk (Critical), with the VPN crypto second. Then came the report summary (9 findings, overall High) and a PDF that opens and matches the summary. Two things to note, neither caused by this fix: the chat answer rates `PERMIT_ALL` Critical while the report rates it High (two separate model calls, so they can disagree), and the PDF evidence shows literal `\n` because the model double-escapes line breaks in its JSON (`admin123\\nenable_secret` in the raw output).
 - **Known limit:** a question about a report, such as "what should I write in the report?", still starts a report, because it contains an action word and "report". This was already the case and is not changed here.
 - **Commit:** "Answer a question sent together with a report request"
+
+### 24. Report evidence shows literal `\n` and `\"`
+
+- **Date:** 2026-12-24
+- **Step:** Reading the PDF from the Issue 23 web UI check (Notionwave Corp engagement), and earlier lab3 code reports in the eval
+- **Error:** Evidence prints as one line with literal escapes, e.g. `management_password: admin123\nenable_secret: cisco123` and `subprocess.run(f\"ping -c 1 {host}\", ...)`.
+- **Cause:** The model escapes line breaks and quotes twice in its JSON. The raw output in `reports/raw/` has `admin123\\nenable_secret`, which decodes to a backslash and an "n", not a line break. The PDF renderer already turns real line breaks into `<br/>` (Issue 4), so it printed exactly what it was given.
+- **Fix:** `Finding` in `core/reports/schema.py` undoes one layer of escaping in title, description, evidence and remediation, but only when the text has no real line break and contains `\n`, `\"` or `\t`. If the text isn't valid once unescaped (for example a Windows path with `\U`), it is left as it is. This runs whenever a report is read, so PDF and Word both get real line breaks; PowerPoint doesn't show evidence.
+- **Checked:** On the real Notionwave report the firewall evidence comes out as separate config lines, and on the lab3 code report `f\"INSERT ...` becomes `f"INSERT ...`. 7 new tests: 5 evidence shapes (two escaped, plus a real line break, plain quotes and a Windows path left alone), description and remediation, and a rendered PDF with no literal `\n`. 4 of them fail without the fix. Full suite: 322 passed.
+- **Known limit:** code evidence that really contains `\n` inside a string literal, such as `print("a\nb")`, gets a line break there. This is cosmetic and rare.
+- **Commit:** "Undo double-escaped line breaks and quotes in report findings"

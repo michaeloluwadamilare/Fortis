@@ -89,3 +89,20 @@ def test_control_id_notes_stripped_with_or_without_framework(framework):
 def test_control_id_that_is_only_a_note_becomes_none():
     f = Finding.model_validate(_finding(framework="NIST_800-53 AC-3", control_id="(paraphrased)"))
     assert f.control_id == "AC-3"
+
+
+# Shapes from a real Qwen3.5 4B report: line breaks and quotes escaped twice.
+@pytest.mark.parametrize("raw, expected", [
+    ("line vty 0 4\\ntransport input telnet\\nlogin local", "line vty 0 4\ntransport input telnet\nlogin local"),
+    ('result = subprocess.run(f\\"ping -c 1 {host}\\", shell=True)', 'result = subprocess.run(f"ping -c 1 {host}", shell=True)'),
+    ("no logging host\nlogging buffered 512", "no logging host\nlogging buffered 512"),
+    ('Principal: "*"', 'Principal: "*"'),
+    ("C:\\Users\\admin\\fw.txt", "C:\\Users\\admin\\fw.txt"),
+])
+def test_double_escaped_evidence_is_unescaped_once(raw, expected):
+    assert Finding.model_validate(_finding(evidence=raw)).evidence == expected
+
+
+def test_double_escaped_description_and_remediation_are_unescaped():
+    f = Finding.model_validate(_finding(description="a\\nb", remediation='use \\"ssh\\"'))
+    assert f.description == "a\nb" and f.remediation == 'use "ssh"'

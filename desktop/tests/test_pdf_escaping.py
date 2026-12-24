@@ -69,3 +69,12 @@ def test_findings_table_fits_page_and_wraps(tmp_path):
 
     assert widths and widths[0] <= LETTER[0] - 2 * inch
     assert "fw<1>.txt" in _pdf_text(out)
+
+
+def test_pdf_has_no_literal_backslash_n_from_double_escaped_evidence(tmp_path):
+    report = _report().model_dump()
+    report["findings"][0]["evidence"] = "encryption des\\nhash md5\\nip ssh version 1"
+    out = render_pdf(SecurityReport.model_validate(report), str(tmp_path / "report.pdf"))
+    text = _pdf_text(out)
+    assert "\\n" not in text
+    assert "encryption des" in text and "ip ssh version 1" in text
