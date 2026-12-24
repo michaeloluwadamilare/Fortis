@@ -353,3 +353,13 @@
 - **Checked:** On the real Notionwave report the firewall evidence comes out as separate config lines, and on the lab3 code report `f\"INSERT ...` becomes `f"INSERT ...`. 7 new tests: 5 evidence shapes (two escaped, plus a real line break, plain quotes and a Windows path left alone), description and remediation, and a rendered PDF with no literal `\n`. 4 of them fail without the fix. Full suite: 322 passed.
 - **Known limit:** code evidence that really contains `\n` inside a string literal, such as `print("a\nb")`, gets a line break there. This is cosmetic and rare.
 - **Commit:** "Undo double-escaped line breaks and quotes in report findings"
+
+### 25. Report progress bar missing when a question comes first
+
+- **Date:** 2026-12-24
+- **Step:** Reviewing the Issue 23 fix in the web UI
+- **Error:** For "Which firewall rule is the biggest risk? Also generate a PDF report." the progress bar flashed "Working…" briefly and was gone before the report started.
+- **Cause:** Caused by the Issue 23 fix. The page starts polling `/api/report/progress` every 0.8 s when the message is sent, and gave up after 3 idle polls in a row (about 2.4 s). With the answer now streamed first, the report starts later. Measured on the real server: idle until 7 s, report running from 7 s to 15 s, reply finished at 16 s. So the page had stopped polling before the report began. The tests didn't catch it because they don't run the page's JavaScript.
+- **Fix:** `server/static/index.html` keeps polling while no report has started, with the bar hidden, until the reply has finished. Once a report is seen running, the bar shows and clears as before. Both send paths (chat stream and slash commands) mark the reply as finished. A report-only request behaves as before, without the brief "Working…" before the report starts.
+- **Checked:** New static test in `test_ui_smoke.py` (no fixed idle count; both send paths mark the reply finished). Full suite: 323 passed. Browser check (after the Issue 26 fix): for a mixed message on Notionwave the bar stayed hidden while the answer streamed, showed during the report and cleared; "Generate a PDF report." showed and cleared the bar as before.
+- **Commit:** "Keep the report progress bar waiting while an answer streams first"

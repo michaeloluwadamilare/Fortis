@@ -607,6 +607,7 @@ async function send() {
       addMsg('assistant', r.text);
       await loadEngagements(); await refreshFiles();
     } catch (e) { addMsg('assistant', 'Error: ' + e.message); }
+    rpRequestDone = true;
     busy = false;
     updateComposerState();
     return;
@@ -664,6 +665,7 @@ async function send() {
     if (bubble) { bubble.innerHTML = renderMd('⚠️ ' + (e.message || 'Request failed')); enhanceMermaid(bubble); }
     status('Check that a model is loaded (open Model).', true);
   }
+  rpRequestDone = true;
   busy = false;
   updateComposerState();
 }
@@ -958,7 +960,7 @@ async function refreshHealth() {
 let hardwareInfo = null;
 let rpPollGen = 0;
 let rpSeenActive = false;
-let rpFalseStreak = 0;
+let rpRequestDone = false;
 let rpHideTimer = null;
 
 function looksLikeReportRequest(text) {
@@ -977,7 +979,7 @@ function reportProgressCpuSuffix() {
 function startReportProgressPoll() {
   rpPollGen++;
   rpSeenActive = false;
-  rpFalseStreak = 0;
+  rpRequestDone = false;
   if (rpHideTimer) { clearTimeout(rpHideTimer); rpHideTimer = null; }
   $('report-progress').style.display = 'none';
   pollReportProgress(rpPollGen);
@@ -997,12 +999,12 @@ function pollReportProgress(gen) {
 function showReportProgress(p, gen) {
   if (gen !== rpPollGen) return;
   if (!p || !p.active) {
-    rpFalseStreak++;
-    if (rpSeenActive || rpFalseStreak >= 3) { finishReportProgress(gen); return; }
-  } else {
-    rpSeenActive = true;
-    rpFalseStreak = 0;
+    // an answer can stream before the report starts, so wait for the reply to finish
+    if (rpSeenActive || rpRequestDone) { finishReportProgress(gen); return; }
+    setTimeout(() => { if (gen === rpPollGen) pollReportProgress(gen); }, 800);
+    return;
   }
+  rpSeenActive = true;
   const stages = { map: 'Analyzing document batches', reduce: 'Merging findings', render: 'Building document' };
   const done = Number(p && p.done) || 0;
   const total = Number(p && p.total) || 0;

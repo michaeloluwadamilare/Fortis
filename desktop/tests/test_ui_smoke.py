@@ -103,3 +103,12 @@ def test_load_engagements_sets_header_for_restored_active_engagement(index_html)
     m = re.search(r"async function loadEngagements\(\) \{(.*?)\n\}", script, re.DOTALL)
     assert m, "loadEngagements() not found"
     assert "refreshFiles()" in m.group(1)
+
+
+def test_report_progress_waits_for_a_report_that_starts_after_an_answer(index_html):
+    js = _script_body(index_html)
+    # an answer streams first when a question comes with a report request, so the
+    # bar must not give up after a fixed number of idle polls
+    assert "rpFalseStreak" not in js
+    assert re.search(r"if \(rpSeenActive \|\| rpRequestDone\) \{ finishReportProgress\(gen\); return; \}", js)
+    assert js.count("rpRequestDone = true;") == 2, "both send paths must mark the reply as finished"
