@@ -139,3 +139,40 @@ def test_strict_patterns_reject_passing_mentions():
         result = scoring.issue_recall(lazy, [issues[issue_id]])
         assert result["recall"] == 0, (issue_id, lazy)
         assert scoring.issue_recall(good, [issues[issue_id]])["recall"] == 1, (issue_id, good)
+
+
+def test_mapping_fit_checks_the_expected_owasp_category():
+    issues = [{"id": "ssrf", "any": ["SSRF"], "owasp": ["A01:2025"]},
+              {"id": "sqli", "any": ["SQL injection"], "owasp": ["A05:2025"]}]
+    findings = [
+        {"title": "Server-Side Request Forgery (SSRF)", "framework": "OWASP_TOP10", "control_id": "A05:2025"},
+        {"title": "Unsafe query", "description": "SQL injection in login", "framework": "OWASP_TOP10", "control_id": "A05:2025"},
+        {"title": "SSRF", "framework": "NIST_800-53", "control_id": "SC-7"},
+        {"title": "Telnet enabled", "framework": "OWASP_TOP10", "control_id": "A02:2025"},
+    ]
+    result = scoring.mapping_fit(findings, issues)
+    assert [(m["issue"], m["fits"]) for m in result["mappings"]] == [("ssrf", False), ("sqli", True)]
+    assert result["fit_rate"] == 0.5
+
+
+def test_cwe_owasp_pairs_follow_the_official_mapping():
+    text = ("### SSRF\n* CWE ID: CWE-918\n* Impact: internal calls.\n* Controls: OWASP_TOP10 A05:2025\n\n"
+            "### Credentials\n* Controls:\n  * A02:2025\n  * A07:2025\n  * CWE-798\n\n"
+            "### Overflow\n* CWE-787\n* Controls: A06:2025\n\n"
+            "| Hard-coded credentials | A07:2025, CWE-798 |\n| Audit logs | A09:2025 |")
+    result = scoring.cwe_owasp_pairs(text)
+    assert [(p["cwe"], p["consistent"]) for p in result["pairs"]] == [
+        ("CWE-918", False), ("CWE-798", True), ("CWE-798", True)]
+    assert result["consistent_rate"] == 2 / 3
+
+
+def test_dataset_owasp_categories_exist():
+    import json
+    import os
+
+    path = os.path.join(os.path.dirname(scoring.__file__), "datasets", "lab_v1.json")
+    with open(path, encoding="utf-8") as f:
+        sets = json.load(f)["issue_sets"]
+    owasp = scoring.load_corpus_ids()["OWASP_TOP10"]
+    expected = [c for group in sets.values() for i in group for c in i.get("owasp", [])]
+    assert expected and set(expected) <= owasp

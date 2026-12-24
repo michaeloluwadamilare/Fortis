@@ -130,6 +130,59 @@ def mapping_validity(findings: List[Dict], corpus_ids: Dict[str, set]) -> Dict:
     return {"mappings": rows, "valid_rate": (sum(r["valid"] for r in rows) / n) if n else None}
 
 
+def _owasp_cwe_table(framework_dir: str = _FRAMEWORK_DIR) -> Dict[str, str]:
+    """CWE ID -> its OWASP 2025 category, from the official mapping."""
+    with open(os.path.join(framework_dir, "owasp_top10_cwe.json"), encoding="utf-8") as f:
+        categories = json.load(f)["categories"]
+    return {cwe: cat for cat, c in categories.items() for cwe in c["cwes"]}
+
+
+def _issue_for(finding: Dict, issues: List[Dict]) -> Optional[Dict]:
+    """The expected issue a finding is about: matched on its title, else its description."""
+    for field in ("title", "description"):
+        text = str(finding.get(field) or "")
+        for issue in issues:
+            if any(re.search(p, text, re.I | re.M) for p in issue["any"]):
+                return issue
+    return None
+
+
+def mapping_fit(findings: List[Dict], issues: List[Dict]) -> Dict:
+    """For OWASP-mapped findings of an issue with an expected category: is the category the
+    one OWASP 2025 gives that weakness? Unlike mapping_validity, this checks relevance."""
+    rows = []
+    for f in findings:
+        if f.get("framework") != "OWASP_TOP10":
+            continue
+        issue = _issue_for(f, issues)
+        if not issue or not issue.get("owasp"):
+            continue
+        rows.append({"title": f.get("title"), "issue": issue["id"], "control_id": f.get("control_id"),
+                     "fits": f.get("control_id") in issue["owasp"]})
+    n = len(rows)
+    return {"mappings": rows, "fit_rate": (sum(r["fits"] for r in rows) / n) if n else None}
+
+
+_OWASP_ID_RE = re.compile(r"\bA(\d{1,2}):2025\b")
+
+
+def cwe_owasp_pairs(text: str, table: Optional[Dict[str, str]] = None) -> Dict:
+    """For each block of an answer (split at blank lines, headings and table rows) that cites
+    OWASP 2025 IDs and CWEs: is each CWE's OWASP category among the IDs the block cites?
+    CWEs OWASP doesn't map are skipped."""
+    table = table if table is not None else _owasp_cwe_table()
+    rows = []
+    for block in re.split(r"\n\s*\n|\n(?=#)|\n(?=\|)", text or ""):
+        owasp = sorted({f"A{int(n):02d}:2025" for n in _OWASP_ID_RE.findall(block)})
+        if not owasp:
+            continue
+        for cwe in dict.fromkeys(re.findall(r"\bCWE-\d+\b", block)):
+            if cwe in table:
+                rows.append({"cwe": cwe, "owasp": owasp, "expected": table[cwe], "consistent": table[cwe] in owasp})
+    n = len(rows)
+    return {"pairs": rows, "consistent_rate": (sum(r["consistent"] for r in rows) / n) if n else None}
+
+
 def apply_grounding(findings: List[Dict], changes: List[Dict]) -> List[Dict]:
     """Findings as the finished report has them, after the engine's control-ID grounding."""
     out = [dict(f) for f in findings]

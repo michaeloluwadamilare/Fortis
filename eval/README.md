@@ -35,9 +35,12 @@ Each fixture (a set of sample documents) gets a fresh engagement, deleted afterw
 | `truncated` | Replies that look cut off (heuristic) |
 | `mapping_valid` | Reports: share of findings whose framework + control ID exists in the corpus, as the model wrote them |
 | `mapping_valid_final` | Reports: the same after the engine re-maps unknown IDs (`core/grounding.py`); `–` for runs before it |
+| `mapping_fit` | Reports: share of OWASP-mapped findings, matched to an expected issue by title (else description), whose category is the one the issue's `owasp` list gives (from OWASP 2025's CWE mapping) |
+| `mapping_fit_final` | Reports: the same after grounding |
+| `cwe_owasp_consistent` | Chat: in each block (split at blank lines, headings and table rows) that cites OWASP 2025 IDs and CWEs, share of CWEs whose OWASP category (`core/frameworks/owasp_top10_cwe.json`) is among the IDs cited |
 | `latency_s` | Wall-clock time of the API call |
 
-Limits: keyword matching can't judge correctness, so check answers by hand. `mapping_valid` checks that a control exists, not that it fits the finding. Retrieval is reproduced in the harness process with the same code and data, not captured from the server.
+Limits: keyword matching can't judge correctness, so check answers by hand. `mapping_valid` checks that a control exists, not that it fits the finding; `mapping_fit` checks fit, but only for OWASP and for findings whose title or description names an expected issue, and `cwe_owasp_consistent` is a heuristic that can pair a CWE with the wrong ID in a block. Retrieval is reproduced in the harness process with the same code and data, not captured from the server.
 
 ## Dataset
 

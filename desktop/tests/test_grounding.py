@@ -129,3 +129,46 @@ def test_chat_controls_shrink_to_keep_room_for_the_reply(monkeypatch):
     assert budget < rag._FRAMEWORK_BUDGET_TOKENS
     assert (1300 + budget) * rag._CONTEXT_UNDERCOUNT + rag._SYSTEM_AND_QUESTION_TOKENS <= 8192 - rag._CHAT_REPLY_FLOOR
     assert rag._chat_framework_budget([{"text": "x" * 4 * 8000}]) == 400
+
+
+def test_owasp_cwe_table_covers_each_category_once():
+    cats = grounding.owasp_categories()
+    assert set(cats) == grounding.known_ids()["OWASP_TOP10"]
+    cwes = [c for entry in cats.values() for c in entry["cwes"]]
+    assert len(cwes) == len(set(cwes))
+    assert grounding.owasp_category_for_cwe("CWE-918") == "A01:2025"
+    assert grounding.owasp_category_for_cwe("CWE-502") == "A08:2025"
+    assert grounding.owasp_category_for_cwe("CWE-787") is None
+
+
+def test_owasp_index_entries_say_what_they_cover():
+    owasp = vectorstore.list_framework_controls("OWASP_TOP10")[0]
+    assert "SSRF" in grounding.format_index_entry(owasp)
+    assert "covers" not in grounding.format_control(owasp)
+    cis = vectorstore.list_framework_controls("CIS_CONTROLS")[0]
+    assert "covers" not in grounding.format_index_entry(cis)
+
+
+def test_owasp_fit_follows_the_weakness_the_title_names():
+    assert grounding.owasp_fit("Server-Side Request Forgery (SSRF)", "A05:2025") == "A01:2025"
+    assert grounding.owasp_fit("Path Traversal Vulnerability", "A05:2025") == "A01:2025"
+    assert grounding.owasp_fit("Insecure Deserialization via pickle.loads", "A05:2025") == "A08:2025"
+    assert grounding.owasp_fit("Hardcoded Database Credentials", "A02:2025") == "A07:2025"
+    assert grounding.owasp_fit("Use of CWE-918 in fetch_url", "A09:2025") == "A01:2025"
+
+
+def test_owasp_fit_leaves_defensible_or_unclear_mappings():
+    assert grounding.owasp_fit("SQL Injection in login", "A05:2025") is None
+    assert grounding.owasp_fit("Hard-coded Credentials in Configuration", "A02:2025") is None  # CWE-260 is A02
+    assert grounding.owasp_fit("Debug Mode and SQL Injection", "A07:2025") is None  # two categories named
+    assert grounding.owasp_fit("Excessive IAM Permissions (Wildcard Principal)", "A01:2025") is None
+    assert grounding.owasp_fit("Predictable Session Tokens", "A07:2025") is None
+
+
+def test_valid_but_wrong_owasp_id_is_moved():
+    findings = [_finding("OWASP_TOP10", "A09:2025", title="Server-Side Request Forgery (SSRF)"),
+                _finding("NIST_800-53", "AC-3", title="Server-Side Request Forgery (SSRF)")]
+    changes = grounding.ground_findings(findings)
+    assert changes == [{"title": "Server-Side Request Forgery (SSRF)", "framework": "OWASP_TOP10",
+                        "from": "A09:2025", "to": "A01:2025", "reason": "OWASP 2025 maps the named weakness here"}]
+    assert findings[0].control_id == "A01:2025" and findings[1].control_id == "AC-3"

@@ -113,6 +113,7 @@ def run_chat(client, case, engagement_id, retrieve, corpus_ids, issues):
         "precision_at_k": scoring.precision_at_k(retrieved["framework_hits"], case.get("expected_frameworks")) if retrieved else None,
         "citations": scoring.citation_report(answer, context, corpus_ids),
         "issues": scoring.issue_recall(answer, issues),
+        "cwe_owasp": scoring.cwe_owasp_pairs(answer),
     }
 
 
@@ -135,8 +136,10 @@ def run_report(client, case, engagement_id, corpus_ids, issues):
         "findings_count": len(findings),
         "severity": scoring.severity_spread(findings),
         "mappings": scoring.mapping_validity(findings, corpus_ids),
+        "mapping_fit": scoring.mapping_fit(findings, issues),
         **({"grounding": grounding,
-            "mappings_final": scoring.mapping_validity(scoring.apply_grounding(findings, grounding), corpus_ids)}
+            "mappings_final": scoring.mapping_validity(scoring.apply_grounding(findings, grounding), corpus_ids),
+            "mapping_fit_final": scoring.mapping_fit(scoring.apply_grounding(findings, grounding), issues)}
            if grounding is not None else {}),
         "issues": scoring.issue_recall(_findings_text(findings), issues),
     }
@@ -176,6 +179,9 @@ def summarise(results):
             "findings": _mean([x.get("findings_count") for x in res]),
             "mapping_valid": _mean([x["mappings"]["valid_rate"] for x in res if "mappings" in x]),
             "mapping_valid_final": _mean([x["mappings_final"]["valid_rate"] for x in res if "mappings_final" in x]),
+            "mapping_fit": _mean([x["mapping_fit"]["fit_rate"] for x in res if "mapping_fit" in x]),
+            "mapping_fit_final": _mean([x["mapping_fit_final"]["fit_rate"] for x in res if "mapping_fit_final" in x]),
+            "cwe_owasp_consistent": _mean([x["cwe_owasp"]["consistent_rate"] for x in res if "cwe_owasp" in x]),
         })
     return rows
 
@@ -210,6 +216,12 @@ def rescore(run_dir, dataset_path):
         issues = _expected_issues(cases[r["case_id"]], dataset["issue_sets"])
         text = res["answer"] if r["type"] == "chat" else _findings_text(res["findings"])
         res["issues"] = scoring.issue_recall(text, issues)
+        if r["type"] == "chat":
+            res["cwe_owasp"] = scoring.cwe_owasp_pairs(text)
+        else:
+            res["mapping_fit"] = scoring.mapping_fit(res["findings"], issues)
+            if res.get("grounding") is not None:
+                res["mapping_fit_final"] = scoring.mapping_fit(scoring.apply_grounding(res["findings"], res["grounding"]), issues)
     meta = saved["meta"]
     meta["rescored"] = f"{datetime.now(timezone.utc).isoformat(timespec='seconds')} with {dataset['name']} ({dataset_hash})"
     write_outputs(run_dir, meta, saved["results"], summarise(saved["results"]))
@@ -230,7 +242,8 @@ def write_outputs(out_dir, meta, results, rows):
             w.writerow({**row, **manual.get(row["case_id"], {"manual_correctness_0_2": "", "manual_notes": ""})})
 
     cols = ["case_id", "type", "runs", "errors", "latency_s", "issue_recall", "issue_recall_core", "precision_at_k",
-            "citations", "citations_in_context", "citations_not_in_corpus", "truncated", "findings", "mapping_valid", "mapping_valid_final"]
+            "citations", "citations_in_context", "citations_not_in_corpus", "truncated", "findings", "mapping_valid", "mapping_valid_final",
+            "mapping_fit", "mapping_fit_final", "cwe_owasp_consistent"]
     lines = [
         f"# Eval run: {meta['label']}",
         "",
@@ -247,7 +260,10 @@ def write_outputs(out_dir, meta, results, rows):
         f"mean precision@k: {_fmt(_mean([r['precision_at_k'] for r in rows]))} · "
         f"mean citations in context: {_fmt(_mean([r['citations_in_context'] for r in rows]))} · "
         f"mean report mapping validity: {_fmt(_mean([r['mapping_valid'] for r in rows]))} "
-        f"(after grounding: {_fmt(_mean([r['mapping_valid_final'] for r in rows]))})",
+        f"(after grounding: {_fmt(_mean([r['mapping_valid_final'] for r in rows]))}) · "
+        f"OWASP mapping fit: {_fmt(_mean([r['mapping_fit'] for r in rows]))} "
+        f"(after grounding: {_fmt(_mean([r['mapping_fit_final'] for r in rows]))}) · "
+        f"chat CWE-OWASP pairs consistent: {_fmt(_mean([r['cwe_owasp_consistent'] for r in rows]))}",
         "",
         "Automatic scores only. `issue_recall` matches expected issues by keyword, so check answers by hand "
         "(summary.csv has columns for that). `truncated` is a heuristic.",
