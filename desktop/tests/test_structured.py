@@ -258,3 +258,22 @@ def test_orchestrator_plain_message_takes_normal_chat(monkeypatch):
     
     assert result["kind"] == "chat"
     assert "Normal chat response" in result["text"]
+
+
+def test_orchestrator_answers_question_sent_with_report_request(monkeypatch):
+    from server.orchestration import Orchestrator
+
+    asked, focus = [], []
+    monkeypatch.setattr(Orchestrator, "_chat", lambda self, eid, msg, hist, role=None: asked.append(msg) or "Answer text")
+    monkeypatch.setattr(Orchestrator, "generate_report", lambda self, eid, fmt, text="": focus.append((fmt, text)) or "Report summary")
+    monkeypatch.setattr("server.orchestration._is_stub_backend", lambda: False)
+    monkeypatch.setattr("server.orchestration.store.get_active_engagement", lambda uid: {
+        "id": "test-eng", "client_name": "Test", "name": "Test", "status": "active"
+    })
+
+    result = Orchestrator().chat_turn("Is Telnet enabled on the firewall? Then generate a pdf report.", history=[])
+
+    assert result["kind"] == "report"
+    assert asked == ["Is Telnet enabled on the firewall?"]
+    assert focus == [("pdf", "generate a pdf report.")]
+    assert result["text"].index("Answer text") < result["text"].index("Report summary")

@@ -286,3 +286,96 @@ def test_detect_report_request_matrix():
     assert detect_report_request("make a summary of this document") is None
     assert detect_report_request("") is None
     assert detect_report_request(None) is None
+
+
+# ---- a question sent together with a report request -------------------------
+
+def test_split_report_message_matrix():
+    from core.report_intent import split_report_message as split
+
+    assert split("Which firewall rule is the biggest risk? Also generate a PDF report.") == (
+        "generate a PDF report.", "Which firewall rule is the biggest risk?")
+    assert split("Which rule is the biggest risk and generate a pdf report") == (
+        "generate a pdf report", "Which rule is the biggest risk")
+    assert split("Generate a PDF report and then explain the worst IAM issue") == (
+        "Generate a PDF report", "explain the worst IAM issue")
+    assert split("Generate a docx report, and what is SNMP?") == ("Generate a docx report", "what is SNMP?")
+    for text in (
+        "generate a report",
+        "Generate a report. Focus on the IAM policy.",
+        "Can you generate a PDF report?",
+        "Generate a report on how the firewall is configured",
+        "Create a report that lists the IAM issues and is short",
+        "Write a report on the IAM issues and how to fix them",
+    ):
+        assert split(text) == (text, None), text
+
+
+def _record_chat(monkeypatch):
+    import core.routers.chat as chat_router
+    seen = []
+
+    async def stream(messages, temperature=0.2):
+        seen.append(messages[-1]["content"])
+        for word in "The biggest risk is permit ip any any.".split(" "):
+            yield word + " "
+
+    async def nonstream(messages, temperature=0.2, json_mode=False):
+        seen.append(messages[-1]["content"])
+        return "The biggest risk is permit ip any any."
+
+    monkeypatch.setattr(chat_router, "chat_stream", stream)
+    monkeypatch.setattr(chat_router, "chat", nonstream)
+    return seen
+
+
+def _record_report_focus(monkeypatch):
+    import core.routers.chat as chat_router
+    real, focus = chat_router.generate_report_result, []
+
+    async def wrapped(engagement_id, fmt, focus_text="", allow_stub=False):
+        focus.append(focus_text)
+        return await real(engagement_id, fmt, focus_text, allow_stub)
+
+    monkeypatch.setattr(chat_router, "generate_report_result", wrapped)
+    return focus
+
+
+MIXED = "Which firewall rule is the biggest risk? Also generate a PDF report."
+
+
+@pytest.mark.parametrize("path", ["/chat/stream", "/chat"])
+def test_question_with_report_request_gets_both(client, monkeypatch, path):
+    seen, focus = _record_chat(monkeypatch), _record_report_focus(monkeypatch)
+    eng = _make_engagement(client, "Chat Export Co", f"Mixed {path}")
+    _upload(client, eng["id"], "permit ip any any\n")
+    before = _reports_before()
+    resp = client.post(path, json={"engagement_id": eng["id"], "message": MIXED})
+    assert resp.status_code == 200
+    body = resp.text if path == "/chat/stream" else resp.json()["reply"]
+    assert body.index("biggest risk is permit ip any any") < body.index("Security report generated")
+    new = set(os.listdir(settings.report_dir)) - before
+    assert len(new) == 1 and new.pop().endswith(".pdf")
+    assert any("Which firewall rule is the biggest risk?" in s and "generate a PDF report" not in s for s in seen)
+    assert focus == ["generate a PDF report."]
+    turns = client.get(f"/chat/history/{eng['id']}").json()["turns"]
+    assert turns[-2]["content"] == MIXED and "Security report generated" in turns[-1]["content"]
+
+
+def test_question_still_answered_when_report_fails(client, monkeypatch):
+    _record_chat(monkeypatch)
+    eng = _make_engagement(client, "Chat Export Co", "Mixed No Docs")
+    resp = client.post("/chat/stream", json={"engagement_id": eng["id"], "message": MIXED})
+    assert resp.status_code == 200
+    assert "biggest risk is permit ip any any" in resp.text
+    assert "Report generation failed" in resp.text and "No documents have been uploaded" in resp.text
+
+
+def test_report_only_request_is_unchanged(client, monkeypatch):
+    seen, focus = _record_chat(monkeypatch), _record_report_focus(monkeypatch)
+    eng = _make_engagement(client, "Chat Export Co", "Report Only")
+    _upload(client, eng["id"], "permit ip any any\n")
+    resp = client.post("/chat/stream", json={"engagement_id": eng["id"], "message": "Generate a report. Focus on the ACL."})
+    assert resp.status_code == 200
+    assert resp.text.startswith("**Security report generated**")
+    assert seen == [] and focus == ["Generate a report. Focus on the ACL."]

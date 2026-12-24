@@ -93,7 +93,9 @@ stored per engagement (newest 500) and restored automatically when you
 reopen the app or switch back. **Clear chat** (top bar) deletes the saved
 transcript for the active engagement; uploaded documents and reports are
 kept. Asking for a report in chat ("generate a pdf report") generates the
-real file into the reports folder and replies with a download link.
+real file into the reports folder and replies with a download link. A
+question in the same message ("Is Telnet enabled? Also generate a pdf
+report.") is answered first, then the report is generated.
 
 ## Headless / server mode
 

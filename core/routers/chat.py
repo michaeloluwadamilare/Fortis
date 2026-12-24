@@ -55,6 +55,19 @@ async def run_structured_turn(engagement_id: str, message: str, history, intent:
     return reply
 
 
+async def _answer_messages(req: ChatRequest, question: str):
+    role = req.role if req.role in ROLE_PRESETS else None
+    retrieval_query = await condense_query(req.history, question, settings.rag_level)
+    return rag.build_chat_messages(req.engagement_id, question, req.history, role=role, retrieval_query=retrieval_query)
+
+
+async def _report_reply_or_failure(engagement_id: str, fmt: str, focus: str) -> str:
+    result = await generate_report_result(engagement_id, fmt, focus)
+    if "error" in result:
+        return f"Report generation failed: {result['error']}"
+    return ri.format_report_reply(result, ri.is_stub_backend())
+
+
 @router.post("")
 async def chat_endpoint(req: ChatRequest):
     _require_engagement(req.engagement_id)
@@ -66,6 +79,12 @@ async def chat_endpoint(req: ChatRequest):
     if fmt:
         if ri.is_stub_backend():
             reply = ri.chat_stub_gate_reply()
+            await _persist_turn(req.engagement_id, req.message, reply)
+            return {"reply": reply}
+        report_text, question = ri.split_report_message(req.message)
+        if question:
+            answer = await chat(await _answer_messages(req, question))
+            reply = answer + ri.REPORT_SEPARATOR + await _report_reply_or_failure(req.engagement_id, fmt, report_text)
             await _persist_turn(req.engagement_id, req.message, reply)
             return {"reply": reply}
         result = await generate_report_result(req.engagement_id, fmt, req.message)
@@ -102,6 +121,21 @@ async def chat_stream_endpoint(req: ChatRequest):
                 await _persist_turn(req.engagement_id, req.message, reply)
                 yield reply
             return StreamingResponse(gate_generator(), media_type="text/plain")
+        report_text, question = ri.split_report_message(req.message)
+        if question:
+            messages = await _answer_messages(req, question)
+
+            async def answer_then_report():
+                acc = []
+                async for token in chat_stream(messages):
+                    acc.append(token)
+                    yield token
+                tail = ri.REPORT_SEPARATOR + await _report_reply_or_failure(req.engagement_id, fmt, report_text)
+                acc.append(tail)
+                yield tail
+                await _persist_turn(req.engagement_id, req.message, "".join(acc))
+
+            return StreamingResponse(answer_then_report(), media_type="text/plain")
         result = await generate_report_result(req.engagement_id, fmt, req.message)
         if "error" in result:
             raise HTTPException(result.get("status", 400), result["error"])

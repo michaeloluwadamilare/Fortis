@@ -329,3 +329,14 @@
   - Kept, because it removes false claims and leaves the reply about 500 more tokens, at no measurable cost.
   - Chat answers are reproducible: every chat case whose prompt didn't change (30 of 45 runs) gave exactly the same answer as in enh3. So differences between eval runs come from the change being tested, not randomness, but any prompt change re-draws all 3 answers for that case. Reports differ every run because their prompt includes the eval's run ID.
 - **Commit:** "Ground cited control IDs in the framework library"
+
+### 23. A question sent with a report request is never answered
+
+- **Date:** 2026-12-24 (first noticed 2026-12-14, in the first Windows report check)
+- **Step:** Sending "Which firewall rule is the biggest risk? Also generate a PDF report." in chat
+- **Error:** Fortis generates the PDF and replies only with the download link. The question gets no answer.
+- **Cause:** All three chat paths (`/chat` and `/chat/stream` in `core/routers/chat.py`, and `Orchestrator.chat_turn` in `server/orchestration.py`) check for a report request first. If one is found, the whole message becomes the report's focus text and the chat model is never called.
+- **Fix:** `split_report_message()` in `core/report_intent.py` splits the message into the report request and any question, at sentence ends and at "and / then / also" before an action verb or question word. A part counts as a question only if it ends with "?", starts with explain/describe/compare/tell me, or starts a sentence with a question word. So "a report on the IAM issues and how to fix them" or "Focus on the ACL." stay part of the report request. When there is a question, it is answered first (streamed in `/chat/stream`), then the report is generated from the rest of the message, and both go in one reply. If the report fails (e.g. no documents uploaded), the answer is still shown, followed by the error. Messages without a question behave exactly as before.
+- **Checked:** 6 new tests: the splitter on 10 messages, both endpoints answering and reporting, the question reaching the model without the report clause, the report focus without the question, the saved chat history, a failed report still showing the answer, and the orchestrator path. Full suite: 315 passed.
+- **Known limit:** a question about a report, such as "what should I write in the report?", still starts a report, because it contains an action word and "report". This was already the case and is not changed here.
+- **Commit:** "Answer a question sent together with a report request"

@@ -18,9 +18,8 @@ from .config import settings
 
 _RENDERERS = {}  # populated lazily by core.routers.report to avoid cycles
 
-_REPORT_ACTION_RE = re.compile(
-    r"\b(generate|create|give|make|produce|write|export|download|build)\b"
-)
+_ACTIONS = r"generate|create|give|make|produce|write|export|download|build"
+_REPORT_ACTION_RE = re.compile(r"\b(" + _ACTIONS + r")\b")
 # Deliberately excludes "summary"/"document" alone: "make a summary of this
 # document" is a chat request, not an export. Explicit formats, "report",
 # "deck"/"presentation", or "write-up" indicate a deliverable file.
@@ -43,6 +42,45 @@ def detect_report_request(text: str, default_format: str = "docx") -> Optional[s
     if "pdf" in t:
         return "pdf"
     return default_format
+
+
+_WH_WORDS = r"what|which|why|how|who|where|when|is|are|does|do|can|could|should|would|will"
+_ASK_WORDS = r"explain|describe|compare|tell me"
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.?!])\s+|\n+")
+_CONJUNCTION_SPLIT_RE = re.compile(
+    r"\s*[,;]?\s+(?:and|then|also|plus)\s+(?:also\s+|then\s+)?"
+    r"(?=(?:please\s+)?(?:" + _ACTIONS + "|" + _WH_WORDS + "|" + _ASK_WORDS + r")\b)",
+    re.I,
+)
+_LEAD_RE = re.compile(r"^(?:and|also|then|plus|but)\b[\s,]*", re.I)
+_ASK_RE = re.compile(r"^(?:" + _ASK_WORDS + r")\b", re.I)
+_WH_RE = re.compile(r"^(?:" + _WH_WORDS + r")\b", re.I)
+
+
+def _is_question(clause: str, starts_sentence: bool) -> bool:
+    # "...and is short" or "...and how to fix them" stay part of the report request
+    return clause.endswith("?") or bool(_ASK_RE.match(clause)) or (starts_sentence and bool(_WH_RE.match(clause)))
+
+
+REPORT_SEPARATOR = "\n\n---\n\n"  # between the answer and the report summary
+
+
+def split_report_message(text: str):
+    """(text for the report, question to answer in chat or None). A message such
+    as "Which rule is riskiest? Also generate a PDF report." asks for both."""
+    report, questions = [], []
+    for sentence in _SENTENCE_SPLIT_RE.split(text or ""):
+        for i, part in enumerate(_CONJUNCTION_SPLIT_RE.split(sentence.strip())):
+            clause = _LEAD_RE.sub("", part.strip())
+            if not clause:
+                continue
+            if detect_report_request(clause) is None and _is_question(clause, i == 0):
+                questions.append(clause)
+            else:
+                report.append(clause)
+    if not report or not questions:
+        return text, None
+    return " ".join(report), " ".join(questions)
 
 
 def register_renderer(fmt: str, renderer) -> None:

@@ -15,7 +15,9 @@ from core import store, vectorstore, rag
 from core.config import settings
 from core.ingestion import extract_text, chunk_text_enriched
 from core.report_intent import (
+    REPORT_SEPARATOR,
     detect_report_request,
+    split_report_message,
     format_report_reply,
     is_stub_backend,
     stub_gate_message,
@@ -244,6 +246,11 @@ class Orchestrator:
 
         fmt = detect_report_request(user_text)
         if fmt:
+            report_text, question = split_report_message(user_text)
+            if question and not _is_stub_backend():
+                answer = self._chat(engagement_id, question, history or [], role)
+                report = self.generate_report(engagement_id, fmt, report_text)
+                return {"kind": "report", "text": answer + REPORT_SEPARATOR + report}
             return {"kind": "report", "text": self.generate_report(engagement_id, fmt, user_text)}
 
         intent = detect_structured_output_request(user_text)
