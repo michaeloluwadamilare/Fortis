@@ -54,6 +54,13 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX IF NOT EXISTS idx_chat_messages_engagement
     ON chat_messages(engagement_id, id);
+
+CREATE TABLE IF NOT EXISTS log_texts (
+    engagement_id TEXT NOT NULL REFERENCES engagements(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (engagement_id, filename)
+);
 """
 
 
@@ -200,6 +207,7 @@ def delete_engagement(engagement_id: str) -> None:
     with _conn() as conn:
         conn.execute("DELETE FROM active_engagement WHERE engagement_id = ?", (clean(engagement_id),))
         conn.execute("DELETE FROM chat_messages WHERE engagement_id = ?", (clean(engagement_id),))
+        conn.execute("DELETE FROM log_texts WHERE engagement_id = ?", (clean(engagement_id),))
         conn.execute("DELETE FROM engagements WHERE id = ?", (clean(engagement_id),))
 
 
@@ -278,3 +286,39 @@ def clear_chat_history(engagement_id: str) -> int:
             "DELETE FROM chat_messages WHERE engagement_id = ?", (clean(engagement_id),)
         )
         return cur.rowcount
+
+
+# ---- Access logs, kept whole: chunks overlap, so counts need the original ----
+
+def save_log_text(engagement_id: str, filename: str, text: str) -> None:
+    with _conn() as conn:
+        conn.execute("INSERT OR REPLACE INTO log_texts (engagement_id, filename, text) VALUES (?, ?, ?)",
+                     (clean(engagement_id), clean(filename), clean(text)))
+
+
+def delete_log_text(engagement_id: str, filename: str) -> None:
+    with _conn() as conn:
+        conn.execute("DELETE FROM log_texts WHERE engagement_id = ? AND filename = ?", (clean(engagement_id), clean(filename)))
+
+
+def keep_if_access_log(engagement_id: str, filename: str, text: str) -> None:
+    """Called on every upload; a re-upload that isn't a log drops the old text."""
+    from .loganalysis import is_access_log
+    if is_access_log(text):
+        save_log_text(engagement_id, filename, text)
+    else:
+        delete_log_text(engagement_id, filename)
+
+
+def clear_log_texts(engagement_id: str) -> None:
+    with _conn() as conn:
+        conn.execute("DELETE FROM log_texts WHERE engagement_id = ?", (clean(engagement_id),))
+
+
+def get_log_texts(engagement_id: str, filenames: List[str]) -> Dict[str, str]:
+    """Stored access logs among filenames, in the order given."""
+    with _conn() as conn:
+        rows = conn.execute("SELECT filename, text FROM log_texts WHERE engagement_id = ?",
+                            (clean(engagement_id),)).fetchall()
+    found = {r["filename"]: r["text"] for r in rows}
+    return {f: found[f] for f in filenames if f in found}

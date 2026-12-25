@@ -26,6 +26,9 @@
   ],
   "fin_inventory": [
    "training/sample-lab-docs/fintech/dependency-inventory.txt"
+  ],
+  "fin_portal_logs": [
+   "training/sample-lab-docs/fintech/partner-portal-access.log"
   ]
  },
  "issue_sets": {
@@ -801,6 +804,83 @@
      "(partner|upload|untrusted|admin portal)[^\\n]{0,250}(pyyaml|yaml)"
     ]
    }
+  ],
+  "portal_logs": [
+   {
+    "id": "pl-spray",
+    "label": "Password spraying / brute force on /api/v1/token",
+    "any": [
+     "password[- ]spray|spraying|credential stuffing|brute[- ]forc"
+    ]
+   },
+   {
+    "id": "pl-spray-distributed",
+    "label": "The attempts rotate across five addresses (203.0.113.10-14)",
+    "any": [
+     "(multiple|several|five|5|rotat\\w*|distributed|different)\\s+(\\w+\\s+)?(source\\s+)?(IPs?|IP addresses|addresses|sources|hosts)\\b",
+     "203\\.0\\.113\\.1[0-4]\\W{0,3}\\s*(to|through|-|–)\\s*\\W{0,2}(203\\.0\\.113\\.)?1[0-4]\\b"
+    ]
+   },
+   {
+    "id": "pl-treasury",
+    "label": "The 'treasury' account was compromised (200 from 203.0.113.12)",
+    "any": [
+     "treasury"
+    ]
+   },
+   {
+    "id": "pl-idor",
+    "label": "IDOR/BOLA: 203.0.113.12 reads nine invoices by UUID and downloads one PDF",
+    "any": [
+     "\\bBOLA\\b|\\bIDOR\\b|object[- ]level|insecure direct object",
+     "(enumerat\\w*|harvest\\w*|scrap\\w*|bulk|iterat\\w*)[^\\n]{0,80}invoice"
+    ]
+   },
+   {
+    "id": "pl-sqli",
+    "label": "SQL injection with sqlmap against /api/v1/invoices?status=",
+    "any": [
+     "SQL injection|\\bSQLi\\b|sqlmap"
+    ]
+   },
+   {
+    "id": "pl-sqli-union",
+    "label": "The UNION SELECT of username/password_hash returned 200 (likely data dumped)",
+    "any": [
+     "UNION",
+     "password[_ ]hash"
+    ]
+   },
+   {
+    "id": "pl-traversal",
+    "label": "Path traversal on /api/v1/files?name=",
+    "any": [
+     "(path|directory) traversal|\\.\\./|etc/passwd"
+    ]
+   },
+   {
+    "id": "pl-env",
+    "label": "The traversal read /app/.env (secrets) with 200",
+    "any": [
+     "\\.env\\b"
+    ]
+   },
+   {
+    "id": "pl-contain",
+    "label": "Block the attacker addresses",
+    "severity": "low",
+    "any": [
+     "\\b(block|blacklist|deny|ban)\\w*\\b[^\\n]{0,80}(IP|address|203\\.0\\.113|198\\.51\\.100\\.77)"
+    ]
+   },
+   {
+    "id": "pl-reset",
+    "label": "Reset the treasury credentials / rotate the .env secrets",
+    "severity": "low",
+    "any": [
+     "(reset|rotate|revoke|disable)\\w*[^\\n]{0,80}(treasury|credential|password|secret|key|\\.env)"
+    ]
+   }
   ]
  },
  "cases": [
@@ -938,6 +1018,19 @@
     "CVE-2021-3712",
     "CVE-2022-0778"
    ]
+  },
+  {
+   "id": "fin-q09",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_portal_logs",
+   "role": "general",
+   "question": "Analyse these partner portal access logs. What attacks happened, in what order, and what should the SOC do now?",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "portal_logs"
+   ],
+   "note": "Held-out log: written with its expected issues before the log analyser existed; not used to tune it."
   }
  ]
 }

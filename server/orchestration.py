@@ -214,6 +214,7 @@ class Orchestrator:
             return f"Failed to ingest {filename}: no extractable text."
         chunks = chunk_text_enriched(text, filename)
         n = vectorstore.add_user_document_chunks(engagement_id, filename, chunks)
+        store.keep_if_access_log(engagement_id, filename, text)
         return f"Indexed **{filename}** ({n} chunks)."
 
     # ---- the main turn --------------------------------------------------------

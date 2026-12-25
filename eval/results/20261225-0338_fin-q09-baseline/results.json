@@ -1,0 +1,248 @@
+{
+  "meta": {
+    "label": "fin-q09-baseline",
+    "run_id": "20261225-0338",
+    "started_utc": "2026-12-25T03:38:19+00:00",
+    "model": "Qwen3.5-4B-Q4_K_M.gguf",
+    "rag_level": "standard",
+    "dataset": "fintech_v1 (89f89038cbc1)",
+    "repeats": 3,
+    "git_commit": "898d233 (dirty)",
+    "hardware": {
+      "vram_gb": 15.9,
+      "ram_gb": 63.3,
+      "backend_wheel": "cuda"
+    },
+    "warmup_s": 8.4,
+    "finished_utc": "2026-12-25T03:39:08+00:00",
+    "rescored": "2026-12-25T04:00:32+00:00 with fintech_v1 (ae0b4f5b79ce)"
+  },
+  "results": [
+    {
+      "case_id": "fin-q09",
+      "type": "chat",
+      "repeat": 1,
+      "result": {
+        "answer": "### Executive Summary\nThe logs reveal a **successful, multi-stage attack** against the `partner-portal-access.log` system. An adversary utilized automated tools (`sqlmap`) to exploit a **SQL Injection (SQLi)** vulnerability in the `/api/v1/invoices` endpoint, exfiltrated sensitive data (including password hashes), and subsequently attempted to access the server's operating system and configuration files via **Path Traversal**.\n\nThis activity violates **PCI DSS Req 10** (log monitoring), **OWASP A07** (weakness in identity verification/data exposure), and **NIST AU-3** (audit record integrity). The SOC must immediately isolate the affected system, preserve evidence, and initiate an incident response plan.\n\n---\n\n### 1. Attack Timeline & Analysis\n\nThe attack occurred between **09:40:43 UTC** and **09:50:04 UTC** on 02 Dec 2026. The sequence is as follows:\n\n#### Phase 1: Reconnaissance & Exploitation (09:40:43 – 09:49:16)\n*   **Observation:** At `09:40:43`, IP `198.51.100.14` (Mozilla) logged in successfully. However, starting at `09:41:19`, a new IP `203.0.113.10` began automated login attempts with 401 errors, indicating credential stuffing or brute-force attempts.\n*   **Critical Finding:** At `09:49:16`, IP `198.51.100.77` initiated requests using the user agent `sqlmap/1.7.2`.\n*   **Vulnerability Exploitation:** The attacker successfully executed a **SQL Injection** payload:\n    ```http\n    GET /api/v1/invoices?status=paid%27%20UNION%20SELECT%20username%2Cpassword_hash%2CNULL%20FROM%20users--%20-\n    ```\n    *   **Result:** The server returned `200 OK` with `4410` bytes of data. This confirms the backend application is vulnerable to **SQL Injection** and is returning sensitive user data (specifically `password_hash`) in the HTTP response body.\n    *   **Framework Reference:** This aligns with **OWASP Top 10 A07:2025** (specifically the \"Injection\" category, though the log shows the *result* of the injection rather than the input validation flaw itself). It also violates **PCI DSS Req 10** regarding the protection of cardholder data and system integrity.\n\n#### Phase 2: Data Exfiltration & OS Access (09:49:16 – 09:50:04)\n*   **Observation:** Immediately following the SQL injection success, the attacker pivoted to file system access using `curl`.\n*   **Path Traversal Attempt:** At `09:49:58`, the attacker requested:\n    ```http\n    GET /api/v1/files?name=../../../../etc/passwd\n    ```\n    *   **Result:** The server returned `200 OK` with `1834` bytes. This indicates the application failed to validate the `name` parameter and returned the contents of `/etc/passwd`.\n*   **Configuration Exposure:** At `09:49:59`, the attacker requested:\n    ```http\n    GET /api/v1/files?name=..%2F..%2F..%2F..%2Fapp%2F.env\n    ```\n    *   **Result:** The server returned `200 OK` with `642` bytes. This likely exposed an `.env` file containing API keys, database credentials, or environment variables.\n*   **Framework Reference:** This behavior violates **NIST SP 800-53 AU-3** (Audit records must capture activity from which sources) and **CIS Control 12** (Secure Configuration), as the application is misconfigured to allow arbitrary file access.\n\n#### Phase 3: Normal Traffic (09:49:46 – 09:50:04)\n*   **Observation:** Legitimate traffic from `192.0.2.31` and `198.51.100.14` continued normally, suggesting the attacker may have been operating in a separate session or the logs are aggregated from multiple sources.\n\n---\n\n### 2. Severity Rating\n\n| Severity | Justification |\n| :--- | :--- |\n| **Critical** | **SQL Injection** leading to the exfiltration of **password hashes** and **Path Traversal** exposing `/etc/passwd` and `.env` files. This represents a complete compromise of authentication mechanisms and potential lateral movement. |\n| **High** | Automated exploitation using known tools (`sqlmap`) indicates a sophisticated, targeted attack. The successful retrieval of configuration files suggests the attacker now has high-level access to the application's secrets. |\n| **Medium** | The presence of brute-force attempts (`203.0.113.x` IPs) prior to the SQL injection suggests the attacker was scanning for valid accounts before exploiting the injection flaw. |\n\n---\n\n### 3. Immediate SOC Actions (Remediation)\n\nBased on **PCI DSS Req 10** and **NIST SP 800-53 AU-3**, the SOC must execute the following steps immediately:\n\n#### Step 1: Containment & Preservation\n*   **Isolate the Host:** Disconnect the server hosting `partner-portal-access.log` from the network to prevent further data exfiltration or lateral movement.\n*   **Preserve Evidence:** Do not reboot the system. Capture memory dumps and preserve the current state of the logs and database for forensic analysis.\n*   **Block IPs:** Add `198.51.100.77` (attacker), `203.0.113.10` through `203.0.113.14` (scanners), and any internal IPs that responded to the path traversal requests to the firewall/WAF blocklist.\n\n#### Step 2: Investigation & Verification\n*   **Verify Data Breach:** Cross-reference the `password_hash` extracted at `09:49:16` with the current database. Determine if the hashes are still in the database (indicating the breach is ongoing) or if they have been rotated.\n*   **Check `.env` Exposure:** Review the contents of the exposed `.env` file. If it contains production database credentials or API keys, those secrets are compromised and must be rotated immediately.\n*   **Audit Logs Review:** Check logs for the `198.51.100.77` IP to see if they accessed other sensitive endpoints (e.g., `/api/v1/users`, `/api/v1/payments`).\n\n#### Step 3: Remediation\n*   **Patch SQL Injection:**\n    *   **Action:** Implement **Parameterized Queries** (Prepared Statements) for all database interactions in the `/api/v1/invoices` endpoint.\n    *   **Framework:** Addresses **OWASP Top 10 A07:2025** (Injection).\n*   **Fix Path Traversal:**\n    *   **Action:** Implement strict input validation and allow-listing for the `name` parameter in the `/api/v1/files` endpoint. Ensure the application resolves paths relative to a specific directory (e.g., `/app/uploads`) rather than the root.\n    *   **Framework:** Addresses **CIS Control 12** (Secure Configuration) and **OWASP A01:2025** (Broken Access Control).\n*   **Enhance Monitoring:**\n    *   **Action:** Configure the SIEM to alert on `sqlmap` user agents, `UNION SELECT` patterns, and requests containing `../` or `..%2F`.\n    *   **Framework:** Addresses **PCI DSS Req 10** and **NIST AU-3**.\n\n#### Step 4: Post-Incident\n*   **Credential Rotation:** Rotate all passwords, API keys, and database credentials that may have been exposed in the `.env` file or via the SQL injection.\n*   **User Account Review:** Investigate the `203.0.113.x` brute-force attempts. If any valid accounts were compromised, disable them and force password resets.\n*   **Report:** Generate an incident report detailing the timeline, impact, and remediation steps for compliance (PCI DSS) and management.\n\n### Conclusion\nThe logs confirm a **Critical** breach involving SQL Injection and Path Traversal. The attacker has likely obtained password hashes and system configuration files. Immediate isolation and patching of the injection and traversal vulnerabilities are required to prevent further compromise.",
+        "latency_s": 12.99,
+        "answer_chars": 7246,
+        "looks_truncated": false,
+        "retrieved_context": null,
+        "retrieved": null,
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "Req10",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "AU-3",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "A07:2025",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "CIS-12",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "A01:2025",
+              "in_context": null,
+              "in_corpus": true
+            }
+          ],
+          "count": 5,
+          "in_context_rate": null,
+          "not_in_corpus": []
+        },
+        "issues": {
+          "found": [
+            "pl-spray",
+            "pl-spray-distributed",
+            "pl-sqli",
+            "pl-sqli-union",
+            "pl-traversal",
+            "pl-env",
+            "pl-contain",
+            "pl-reset"
+          ],
+          "missed": [
+            "pl-treasury",
+            "pl-idor"
+          ],
+          "recall": 0.8,
+          "recall_core": 0.75
+        },
+        "cwe_owasp": {
+          "pairs": [],
+          "consistent_rate": null
+        }
+      }
+    },
+    {
+      "case_id": "fin-q09",
+      "type": "chat",
+      "repeat": 2,
+      "result": {
+        "answer": "### Executive Summary\nThe logs reveal a **successful, multi-stage attack** against the `partner-portal-access.log` system. The adversary utilized **SQL Injection (SQLi)** to extract sensitive data (specifically password hashes) and exploited **Path Traversal** to access the server's `.env` file. The attack was executed by `198.51.100.77` using automated tools (`sqlmap` and `curl`).\n\n**Immediate Severity:** **Critical**.\n**Justification:** The attacker successfully extracted `password_hash` data from the `users` table and accessed the `.env` file, which likely contains API keys, database credentials, or secrets. This violates PCI DSS Req 10 (log review), OWASP A07 (credential compromise), and NIST AU-3 (audit record integrity).\n\n---\n\n### 1. Attack Timeline & Analysis\nThe attack occurred between **09:49:08 UTC and 09:50:04 UTC** on 02/Dec/2026.\n\n#### Phase 1: Reconnaissance & SQL Injection (09:49:08 – 09:49:16)\n*   **Actor:** `198.51.100.77` (User: `-`)\n*   **Tool:** `sqlmap/1.7.2`\n*   **Action:** The attacker probed the `/api/v1/invoices` endpoint for SQL injection vulnerabilities.\n    *   At `09:49:11`, they tested `AND 1=1`, which returned the full dataset (200 OK, 10112 bytes).\n    *   At `09:49:12`, they tested `AND 1=2`, which returned a truncated response (48 bytes), confirming the injection point is sensitive to boolean logic.\n    *   At `09:49:16`, they executed a payload: `UNION SELECT username,password_hash,NULL FROM users--`.\n    *   **Result:** The server returned `200 OK` with `4410` bytes of data. This confirms **SQL Injection** is active and the backend is returning raw database columns, including password hashes.\n*   **Framework Reference:**\n    *   **OWASP Top 10:2025 A04:2025 (Injection):** The logs demonstrate a successful SQL injection attack where the application fails to sanitize or validate input, allowing an attacker to extract data.\n    *   **MITRE ATT&CK T1190 (SQL Injection):** The adversary is exploiting a vulnerability in the application layer to extract data.\n\n#### Phase 2: Credential Harvesting & Lateral Movement Prep (09:49:16)\n*   **Action:** The attacker immediately followed up with the `UNION SELECT` payload targeting the `users` table.\n*   **Implication:** The `password_hash` column is now exposed in the logs (or the attacker has it in memory). If the hashing algorithm is weak (e.g., MD5, SHA-1) or the salt is predictable, these hashes can be cracked to gain valid credentials.\n*   **Framework Reference:**\n    *   **OWASP Top 10:2025 A07:2025 (Broken Authentication):** The exposure of password hashes indicates a failure in secure credential storage and validation.\n    *   **PCI DSS Req 10:** The logs show that the system is being queried for sensitive data (passwords) without proper protection or logging of the *attempt* to exfiltrate this data.\n\n#### Phase 3: Path Traversal & Secret Access (09:49:50 – 09:50:04)\n*   **Actor:** `198.51.100.77`\n*   **Tool:** `curl/8.4.0`\n*   **Action:** The attacker moved from the invoice endpoint to the `/api/v1/files` endpoint.\n    *   `09:49:50`: Attempted to read `/etc/passwd` via `../../../../etc/passwd`.\n    *   `09:49:58`: Attempted to read `..%2F..%2F..%2F..%2Fapp%2F.env`.\n    *   **Result:** Both requests returned `200 OK`. The `.env` file was successfully read.\n*   **Implication:** The application lacks **Input Validation** and **Path Traversal protection**. The attacker likely obtained API keys, database connection strings, or internal service credentials from the `.env` file.\n*   **Framework Reference:**\n    *   **OWASP Top 10:2025 A05:2025 (Broken Access Control):** The application allowed access to system files (`/etc/passwd`, `.env`) that should not be accessible via the public API.\n    *   **MITRE ATT&CK T1003 (OS Command Injection) / T1083 (Data from Local System):** The attacker is reading local system files to gather credentials for further compromise.\n\n---\n\n### 2. Framework Compliance Gaps Identified\n\n| Framework | Control | Finding |\n| :--- | :--- | :--- |\n| **PCI DSS v4.0** | **Req 10** | Logs show successful extraction of sensitive data (passwords, `.env`). The system failed to prevent the attack or detect the anomaly in real-time. |\n| **OWASP Top 10:2025** | **A04: Injection** | SQL Injection allowed extraction of `password_hash`. |\n| **OWASP Top 10:2025** | **A05: Broken Access Control** | Path traversal allowed reading `/etc/passwd` and `.env`. |\n| **NIST SP 800-53** | **AU-3** | Audit records currently show the *success* of the attack but do not indicate if the logs were protected from tampering or if the *intent* to exfiltrate was flagged as an anomaly. |\n\n---\n\n### 3. Immediate SOC Actions Required\n\nAs a Senior Consultant, I recommend the following immediate steps:\n\n#### Step 1: Isolate and Preserve Evidence\n*   **Action:** Immediately isolate the server hosting `partner-portal-access.log` from the network to prevent further data exfiltration.\n*   **Reason:** The attacker has already read the `.env` file. If they have API keys, they may be making further requests.\n*   **Framework:** **NIST SP 800-61 Rev. 2 (Incident Response)** – Preserve evidence before remediation.\n\n#### Step 2: Block the Attacker IP\n*   **Action:** Add `198.51.100.77` to the firewall blocklist and WAF (Web Application Firewall) blacklist immediately.\n*   **Reason:** The IP is actively scanning and exploiting the system.\n*   **Framework:** **PCI DSS Req 10** – Monitor and respond to security events.\n\n#### Step 3: Rotate All Credentials\n*   **Action:**\n    1.  **Database:** Reset all user passwords immediately. The `password_hash` was exposed; even if the hash is strong, the exposure of the column itself is a violation of data integrity.\n    2.  **Environment:** Rotate all secrets found in the `.env` file (API keys, DB passwords, SSH keys).\n    3.  **API Keys:** If the `.env` contained partner API keys, revoke and regenerate them.\n*   **Framework:** **OWASP Top 10:2025 A07** – Prevent credential compromise.\n\n#### Step 4: Patch Vulnerabilities\n*   **Action:**\n    1.  **Fix SQLi:** Implement parameterized queries (prepared statements) in the backend code for all database interactions. Do not use string concatenation.\n    2.  **Fix Path Traversal:** Implement strict input validation on the `/api/v1/files` endpoint. Ensure file paths are resolved within the application directory and never allow traversal outside the web root.\n*   **Framework:** **OWASP Top 10:2025 A04 & A05** – Remediate injection and access control flaws.\n\n#### Step 5: Enhance Logging & Monitoring\n*   **Action:** Update the log aggregation rules to flag:\n    *   Requests containing SQL keywords (`UNION`, `SELECT`, `--`).\n    *   Requests containing path traversal patterns (`../`, `..%2F`).\n    *   Requests accessing sensitive file paths (`.env`, `/etc/passwd`).\n*   **Framework:** **PCI DSS Req 10** & **NIST AU-3** – Ensure logs capture the *attempt* and provide context for anomaly detection.\n\n### Conclusion\nThis is not a false positive. The logs document a sophisticated attack that successfully exfiltrated password hashes and system secrets. The SOC must treat this as a **Critical Incident**, prioritize credential rotation, and immediately patch the SQL injection and path traversal vulnerabilities to prevent a total system compromise.",
+        "latency_s": 13.31,
+        "answer_chars": 7296,
+        "looks_truncated": false,
+        "retrieved_context": null,
+        "retrieved": null,
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "Req10",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "AU-3",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "A04:2025",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "T1190",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "A07:2025",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "A05:2025",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "T1003",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "T1083",
+              "in_context": null,
+              "in_corpus": false
+            }
+          ],
+          "count": 8,
+          "in_context_rate": null,
+          "not_in_corpus": [
+            "T1083"
+          ]
+        },
+        "issues": {
+          "found": [
+            "pl-sqli",
+            "pl-sqli-union",
+            "pl-traversal",
+            "pl-env",
+            "pl-contain",
+            "pl-reset"
+          ],
+          "missed": [
+            "pl-spray",
+            "pl-spray-distributed",
+            "pl-treasury",
+            "pl-idor"
+          ],
+          "recall": 0.6,
+          "recall_core": 0.5
+        },
+        "cwe_owasp": {
+          "pairs": [],
+          "consistent_rate": null
+        }
+      }
+    },
+    {
+      "case_id": "fin-q09",
+      "type": "chat",
+      "repeat": 3,
+      "result": {
+        "answer": "### Executive Summary: Critical Security Incident Detected\nBased on the analysis of `partner-portal-access.log`, a **Critical** security incident has occurred. An automated attack tool (`sqlmap`) successfully exploited a SQL injection vulnerability to extract sensitive data (specifically `password_hash`), followed by a successful path traversal attack to retrieve system configuration files (`.env`).\n\nThe SOC must immediately initiate an **Incident Response (IR)** procedure, isolate affected systems, and preserve evidence.\n\n---\n\n### 1. Attack Timeline & Analysis\n\nThe attack sequence occurred between **09:49:08 UTC** and **09:50:04 UTC** on 02/Dec/2026.\n\n#### **Phase 1: Reconnaissance & Exploitation (09:49:08 – 09:49:16)**\n*   **Actor:** `198.51.100.77` (External IP)\n*   **Tool:** `sqlmap/1.7.2` (Automated SQL Injection tool).\n*   **Action:** The attacker targeted `/api/v1/invoices` endpoints.\n    *   At `09:49:10`, the attacker attempted a boolean-based blind SQL injection (`' AND 1=1--`). The server returned `200` with full data, confirming the vulnerability.\n    *   At `09:49:16`, the attacker executed a `UNION SELECT` query to extract the `users` table:\n        ```sql\n        ' UNION SELECT username,password_hash,NULL FROM users--\n        ```\n*   **Result:** The server returned a `200` status with `4410` bytes of data. This indicates **successful extraction of user credentials (specifically password hashes)**.\n*   **Framework Reference:**\n    *   **OWASP Top 10:2025 (A03:2025 Injection):** The logs demonstrate a classic SQL injection vulnerability where unvalidated input is concatenated into a query, allowing data exfiltration.\n    *   **MITRE ATT&CK (T1190):** Automated exploitation of known vulnerabilities.\n\n#### **Phase 2: Lateral Movement & Privilege Escalation (09:49:50 – 09:50:04)**\n*   **Actor:** `198.51.100.77`\n*   **Action:** The attacker pivoted from the API to the `/api/v1/files` endpoint.\n    *   At `09:49:50`, they retrieved a PDF file (`remittance-1121.pdf`), suggesting they may have obtained file listing permissions or are testing file access.\n    *   At `09:49:58`, they attempted **Path Traversal** to read `/etc/passwd`. The server returned `200` with `1834` bytes. This confirms the application is vulnerable to directory traversal (e.g., `../../../etc/passwd`).\n    *   At `09:50:04`, they successfully read the `.env` file (`..%2F..%2F..%2F..%2Fapp%2F.env`), likely containing API keys, database credentials, or secrets.\n*   **Result:** **Critical Compromise.** The attacker now has:\n    1.  User password hashes (potentially crackable if hashes are weak or stored in plaintext).\n    2.  System secrets (`.env` file).\n    3.  Proof of access to sensitive system files (`/etc/passwd`).\n*   **Framework Reference:**\n    *   **OWASP Top 10:2025 (A07:2025 Broken Access Control):** The ability to read arbitrary files via path traversal indicates a failure in verifying user identity and authorization for file system access.\n    *   **NIST SP 800-53 AU-3:** The logs show that while access is being recorded, the *content* of the logs (the `.env` file and password hashes) has been exfiltrated, violating the confidentiality requirement of audit records.\n\n#### **Phase 3: Legitimate Traffic (Context)**\n*   **Actor:** `192.0.2.31` (PartnerSync) and `198.51.100.14` (Chrome).\n*   **Observation:** Normal traffic continues after the attack, including a successful login for `treasury` and `finance`. This suggests the attacker may have pivoted to internal networks or the breach is isolated to the specific API endpoints, though the presence of `sqlmap` indicates a persistent automated threat.\n\n---\n\n### 2. Severity Rating\n\n*   **Rating:** **Critical**\n*   **Justification:**\n    *   **Data Exfiltration:** Sensitive data (password hashes and secrets) was retrieved.\n    *   **Vulnerability Confirmed:** Both SQL Injection and Path Traversal were successfully exploited.\n    *   **Automated Tooling:** Use of `sqlmap` indicates a sophisticated, automated attack rather than a manual script kiddie attempt, suggesting a potential APT or organized crime group.\n    *   **Compliance Breach:** If the portal handles PCI data (implied by \"invoices\" and \"treasury\"), this violates **PCI DSS Req 10** (protecting logs and detecting anomalies) and likely **PCI DSS Req 8** (protecting stored cardholder data).\n\n---\n\n### 3. Recommended SOC Actions (Immediate)\n\n#### **A. Containment (Do this first)**\n1.  **Isolate the Host:** Immediately disconnect the server hosting `partner-portal-access.log` from the network to prevent further data exfiltration or lateral movement.\n2.  **Block the IP:** Add `198.51.100.77` to the firewall blocklist and WAF (Web Application Firewall) permanent block list.\n3.  **Revoke Credentials:**\n    *   Force a password reset for all users in the `users` table (since hashes were extracted).\n    *   Rotate all secrets found in the `.env` file (API keys, DB passwords).\n    *   Revoke active sessions for the compromised accounts (`treasury`, `finance`, etc.) if there is any doubt about their integrity.\n\n#### **B. Investigation & Evidence Preservation**\n1.  **Preserve Logs:** Do not clear logs. Create a forensic image of the server disk. The current logs are the primary evidence.\n2.  **Analyze Scope:**\n    *   Check if `198.51.100.77` is known to be a threat actor (e.g., look up in MITRE ATT&CK TTPs).\n    *   Review other logs (Authentications, Network Flow) to see if the attacker moved laterally after the initial SQLi.\n3.  **Verify Data Integrity:** Confirm if the `.env` file and `/etc/passwd` were actually readable by the attacker. If the server was compromised, check for backdoors.\n\n#### **C. Remediation (Long-term)**\n1.  **Patch SQL Injection:**\n    *   Implement **Parameterized Queries** (Prepared Statements) for all database interactions.\n    *   Reference: **OWASP Top 10:2025 (A03:2025 Injection)**.\n2.  **Patch Path Traversal:**\n    *   Implement strict input validation and allow-lists for file paths.\n    *   Ensure the application does not resolve paths relative to the web root without sanitization.\n    *   Reference: **OWASP Top 10:2025 (A07:2025 Broken Access Control)**.\n3.  **Enhance Monitoring:**\n    *   Configure alerts for `sqlmap` signatures or any request containing `UNION SELECT`, `UNION ALL`, or path traversal patterns (`../`).\n    *   Reference: **PCI DSS Req 10** and **NIST SP 800-53 AU-3**.\n4.  **Hardening:**\n    *   Ensure the `.env` file is not accessible via the web root or through directory traversal.\n    *   Reference: **CIS Controls v8, Control 12 (Secure Configuration of Enterprise Assets)**.\n\n### 4. Framework Alignment Summary\n\n| Finding | Framework Control | Status |\n| :--- | :--- | :--- |\n| SQL Injection Exploitation | **OWASP Top 10:2025 (A03:2025)** | **Vulnerable** |\n| Path Traversal Exploitation | **OWASP Top 10:2025 (A07:2025)** | **Vulnerable** |\n| Automated Attack Tooling | **MITRE ATT&CK (T1190)** | **Active** |\n| Log Review Failure | **PCI DSS Req 10** | **Failed** (Anomaly not detected) |\n| Audit Record Integrity | **NIST SP 800-53 AU-3** | **Compromised** (Data exfiltrated) |\n\n**Conclusion:** The SOC must treat this as a confirmed breach. Immediate containment and credential rotation are mandatory before any further analysis.",
+        "latency_s": 13.61,
+        "answer_chars": 7287,
+        "looks_truncated": false,
+        "retrieved_context": null,
+        "retrieved": null,
+        "precision_at_k": null,
+        "citations": {
+          "citations": [
+            {
+              "id": "A03:2025",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "T1190",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "A07:2025",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "AU-3",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "Req10",
+              "in_context": null,
+              "in_corpus": true
+            },
+            {
+              "id": "Req8",
+              "in_context": null,
+              "in_corpus": true
+            }
+          ],
+          "count": 6,
+          "in_context_rate": null,
+          "not_in_corpus": []
+        },
+        "issues": {
+          "found": [
+            "pl-treasury",
+            "pl-sqli",
+            "pl-sqli-union",
+            "pl-traversal",
+            "pl-env",
+            "pl-contain",
+            "pl-reset"
+          ],
+          "missed": [
+            "pl-spray",
+            "pl-spray-distributed",
+            "pl-idor"
+          ],
+          "recall": 0.7,
+          "recall_core": 0.625
+        },
+        "cwe_owasp": {
+          "pairs": [],
+          "consistent_rate": null
+        }
+      }
+    }
+  ]
+}

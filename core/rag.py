@@ -6,6 +6,8 @@ from . import vectorstore
 from .token_utils import count_tokens
 from . import grounding
 from . import cve
+from . import loganalysis
+from . import store
 
 SYSTEM_PERSONA = """You are Fortis, a senior cybersecurity consultant AI. You help clients \
 with security work: reviewing documents, configurations, code, and logs; explaining \
@@ -160,15 +162,50 @@ def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0
         # after the CWE lists for code questions, which Issue 38 needs
         index.insert(index.index("CWE_COMMON") + 1 if "CWE_COMMON" in index else 1, "OWASP_API_TOP10")
     facts = _document_facts(engagement_id, query, user_hits)
+    user_hits, extra = _fit_log_excerpts(engagement_id, user_hits, facts)
     controls = grounding.select_controls(
-        query, framework_hits, _chat_framework_budget(user_hits, count_tokens(facts)), index,
+        query, framework_hits, _chat_framework_budget(user_hits, extra), index,
         reserve_first=role == "cti")
     return _format_context(user_hits, controls, complete=False, facts=facts)
 
 
 def _document_facts(engagement_id: str, query: str, hits) -> str:
-    """Facts Fortis works out itself: known CVEs for the component versions named."""
-    return cve.format_block([query] + [h["text"] for h in hits or []])
+    """Facts Fortis works out itself: known CVEs for versions named, and the analysis of access logs."""
+    cves = cve.format_block([query] + [h["text"] for h in hits or []])
+    files = list(dict.fromkeys(h["metadata"].get("filename") for h in hits or [] if h["metadata"].get("filename")))
+    logs = loganalysis.format_block(store.get_log_texts(engagement_id, files)) if files else ""
+    return "\n\n".join(p for p in (cves, logs) if p)
+
+
+# count_tokens undercounts logs (addresses, timestamps): real/counted was 2.3-2.5 on the
+# sample logs and 1.95 on their analysis, against _CONTEXT_UNDERCOUNT for other text
+_LOG_UNDERCOUNT = 2.6
+_FACTS_UNDERCOUNT = 2.0
+
+
+def _fit_log_excerpts(engagement_id: str, hits, facts: str):
+    """(hits, extra counted tokens). Drops the lowest-ranked excerpts of analysed logs until the
+    reply keeps its floor, since the analysis gives their counts and order; one excerpt per log
+    stays as evidence. The extra tokens make up for logs and facts being undercounted."""
+    hits = list(hits or [])
+    logs = set(store.get_log_texts(engagement_id, [h["metadata"].get("filename") for h in hits]))
+    if not logs:
+        return hits, count_tokens(facts)
+
+    def real(h):
+        factor = _LOG_UNDERCOUNT if h["metadata"].get("filename") in logs else _CONTEXT_UNDERCOUNT
+        return count_tokens(h["text"]) * factor
+
+    facts_real = count_tokens(facts) * _FACTS_UNDERCOUNT
+    room = settings.n_ctx - _CHAT_REPLY_FLOOR - _SYSTEM_AND_QUESTION_TOKENS - 400 * _CONTEXT_UNDERCOUNT
+    for i in range(len(hits) - 1, -1, -1):
+        if sum(real(h) for h in hits) + facts_real <= room:
+            break
+        name = hits[i]["metadata"].get("filename")
+        if name in logs and sum(h["metadata"].get("filename") == name for h in hits) > 1:
+            del hits[i]
+    extra = (sum(real(h) for h in hits) + facts_real) / _CONTEXT_UNDERCOUNT - sum(count_tokens(h["text"]) for h in hits)
+    return hits, round(extra)
 
 
 def _chat_framework_budget(user_hits, extra_tokens: int = 0) -> int:

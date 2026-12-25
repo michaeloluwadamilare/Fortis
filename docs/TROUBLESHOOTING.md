@@ -747,3 +747,30 @@
 - **Limits:** 17 CVEs for the components in one inventory, so other components get nothing and the model still answers from memory for them. Only packages written next to a version are matched. Reports don't get the block yet. The harness rebuilds prompts with the new code, so "citations in context" for the HEAD run on `fin-q03`, `fin-q07` and `fin-q08` was scored against a prompt the HEAD server didn't use.
 - **Tests:** 8 new in `desktop/tests/test_cve.py` (OpenSSL version order, exact and short versions, reading inventories and banners, fixed versions get no CVEs, the fix shown is the matched branch's, the summary drops the "X is a library" preamble, the block reaches chat context only when a version matches, CVE scoring).
 - **Commit:** "Add an NVD CVE snapshot and list the CVEs that match component versions"
+
+### 42. Log answers miscounted and misordered attacks; first log analyser overflowed the context
+
+- **Date:** 2026-12-25
+- **Step:** Innovation feature: a log analyst pre-pass. A 4B model reading 40–50 log lines loses count and order (Issue 40's `fin-q04` misses were the OTP guessing, the account takeover and the enumeration), so Fortis parses access logs itself and gives the model the facts.
+- **Held-out check first:** a second log, `training/sample-lab-docs/fintech/partner-portal-access.log`, and case `fin-q09`, written with their expected issues before any analyser code: nginx combined format instead of key=value fields, and attacks the first log doesn't have (password spraying from five rotating addresses, sqlmap SQL injection, path traversal, IDOR on random UUIDs). The analyser wasn't tuned on it.
+- **Fix:**
+  - `core/loganalysis.py` reads common access-log formats and detects, with time range, counts and line numbers: failed-login bursts per endpoint across all addresses and the success that follows, one-time-code guessing, object enumeration (numeric, UUID and prefixed IDs), payment bursts, responses far above the median (or over 10 MB when sizes are few), admin or internal paths answered without a user, internal addresses in requests (SSRF), role and limit fields in write requests, injection payloads (URL-decoded) and path traversal. It lists each source involved with its user agent, flagging scanners and scripted clients.
+  - Chunks overlap, so counts need the whole file: both upload paths keep the raw text of files that read as access logs (`log_texts` in the SQLite store, deleted with the engagement or its documents), and the analysis runs at question time for logs among the retrieved files.
+  - The analysis goes after the document excerpts, beside the CVE block (Issue 41).
+- **Error found on the way:** the first run had 7 replies cut off at the context limit (`fin-q04` ×3, `fin-q06` ×3, `fin-q09` ×1; `eval/results/20261225-0339_fin-logs-new`). `count_tokens` undercounts log lines by 2.3–2.5× and the analysis by 1.95× (measured with the model's tokenizer; code and configs are 1.07–1.16×), so log prompts were about 6,000 real tokens, not the 3,000 the budget assumed.
+- **Fix 2:** when a retrieved file is an analysed log, its excerpts and the analysis are counted with those factors, and the lowest-ranked excerpts of that log are dropped until the reply keeps its floor; one excerpt stays as evidence. Prompts without an analysed log are unchanged (all 12 lab chat prompts and the 7 non-log fintech prompts were byte-identical offline).
+- **Checked (fintech set, 3 runs each; before and after on fresh servers in the same case order; baseline `fin-q09` on its own server):**
+
+  | Case (core recall) | Baseline | Before | After |
+  |---|---|---|---|
+  | `fin-q04` log triage | 0.91 | 0.76 | **0.94** |
+  | `fin-q09` held-out log triage | 0.62 | 0.71 | **0.96** |
+  | `fin-q06` ATT&CK from the log (cti) | 0.43 | 0.71 | 0.71 |
+  | `fin-q07` all four documents | 0.34 | 0.41 | 0.46 |
+  | **mean of all 11 cases** | **0.48** | **0.55** | **0.66** |
+
+  - No cut-off replies (7 in the first run). Reports 0.37 → 0.40 and 0.48 → 0.55, from request order only.
+  - Scoring fix after the run: the `fin-q09` pattern for the rotating addresses missed "Five distinct IP addresses (`203.0.113.10` through `203.0.113.14`)" because of the word between and the backticks. It was widened and every run with `fin-q09` rescored (`--rescore`): after 0.88 → 0.96, before and baseline unchanged. One "before" answer that still misses it says "from `203.0.113.x` IPs", which is borderline.
+- **Limits:** two sample logs I wrote, about 45 lines each; the rules cover HTTP access logs only (no firewall, Windows or cloud audit logs), and their thresholds (5 failures, 5 objects, 10× median) are judgement, not tuned on data. A log split across uploads is analysed per file.
+- **Tests:** 9 new in `desktop/tests/test_loganalysis.py` (both formats parsed; configs and code aren't logs; spraying across rotating addresses is one finding with the success; UUID enumeration, decoded injection and traversal; a large response with no other sizes; benign traffic has no findings; stored logs reach the chat context and a non-log re-upload removes them; upload keeps the log and deleting the engagement drops it; a long log gives way to its analysis).
+- **Commit:** "Analyse access logs before the model reads them"

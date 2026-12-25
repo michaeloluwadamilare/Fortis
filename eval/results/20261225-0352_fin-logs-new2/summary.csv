@@ -1,0 +1,12 @@
+case_id,type,runs,errors,latency_s,issue_recall,issue_recall_core,precision_at_k,citations,citations_in_context,citations_not_in_corpus,truncated,findings,mapping_valid,mapping_valid_final,mapping_fit,mapping_fit_final,cwe_owasp_consistent,cve_recall,cve_wrong,manual_correctness_0_2,manual_notes
+fin-q01,chat,3,0,8.033,0.467,0.545,,5.333,1.0,0,0,,,,,,,,,,
+fin-q02,chat,3,0,17.127,0.538,0.576,,14.667,0.979,0.333,0,,,,,,0.655,,,,
+fin-q03,chat,3,0,10.127,0.515,0.542,,7.333,1.0,0,0,,,,,,,,,,
+fin-q04,chat,3,0,12.613,0.939,0.939,,1.667,1.0,0,0,,,,,,,,,,
+fin-q05,chat,3,0,8.71,0.593,0.667,,1,1.0,0,0,,,,,,,,,,
+fin-q06,chat,3,0,9.807,0.714,0.714,,15,0.911,1.333,0,,,,,,,,,,
+fin-q07,chat,3,0,14.317,0.427,0.455,,1,1.0,0,0,,,,,,,,,,
+fin-r01,report,3,0,11.91,0.359,0.404,,,,,0,8,1.0,1.0,,,,,,,
+fin-r02,report,3,0,9.893,0.487,0.545,,,,,0,7.333,1.0,1.0,,,,,,,
+fin-q08,chat,3,0,13.307,0.905,0.923,,14,0.925,1.667,0,,,,,,,0.897,0,,
+fin-q09,chat,3,0,12.467,0.967,0.958,,9.667,1.0,0,0,,,,,,,,,,

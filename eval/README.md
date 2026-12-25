@@ -48,7 +48,7 @@ Limits: keyword matching can't judge correctness, so check answers by hand. `map
 
 `datasets/lab_v1.json`: 15 cases from `training/01-lab-exercises.md` (Labs 1–5), made single-turn so runs are repeatable, with ground truth for `firewall-config.txt` (13 issues), `iam-policy.json` (9) and `vulnerable-app.py` (13). Ground truth for `large-policy-document.txt` is still to do.
 
-`datasets/fintech_v1.json`: 10 cases for API and fintech SOC work on a fictional payments API, LedgerLoop (`training/sample-lab-docs/fintech/`):
+`datasets/fintech_v1.json`: 11 cases for API and fintech SOC work on a fictional payments API, LedgerLoop (`training/sample-lab-docs/fintech/`):
 
 | Document | What it is | Expected issues (low severity) |
 |---|---|---|
@@ -57,8 +57,11 @@ Limits: keyword matching can't judge correctness, so check answers by hand. `map
 | `api-gateway.conf` | nginx edge config | 11 (3): TLS 1.0, HTTP with no redirect, CORS `*` with credentials, no rate limit, Authorization header logged, open `/admin` and `/metrics` |
 | `api-access.log` | 48 gateway log lines | 11: credential stuffing, OTP guessing, account takeover, BOLA enumeration, bulk export, role set to admin, mule transfers, unauthenticated refund, SSRF to cloud metadata, plus a containment check |
 | `dependency-inventory.txt` | Component versions (nginx, OpenSSL, 10 Python packages) | 14: the 13 CVEs NVD lists for these versions (2 low, CVSS medium) and PyYAML being fed uploaded files; `requests`, `jinja2` and `cryptography` are pinned at fixed versions, so a CVE cited for them counts as wrong |
+| `partner-portal-access.log` | 43 lines, nginx combined format (held out) | 10 (2): password spraying from five rotating addresses, the compromised `treasury` account, IDOR on invoice UUIDs, sqlmap SQL injection with a UNION dump, path traversal reading `/etc/passwd` and `.env`, plus containment |
 
-Cases: a review of each document (general and code roles), mapping the spec to the OWASP API Security Top 10 (grc), ATT&CK techniques from the log (cti), all four original documents at once, reports on spec + gateway and on the service, and known CVEs in the inventory (`fin-q08`).
+Cases: a review of each document (general and code roles), mapping the spec to the OWASP API Security Top 10 (grc), ATT&CK techniques from the log (cti), all four original documents at once, reports on spec + gateway and on the service, known CVEs in the inventory (`fin-q08`), and triage of the partner portal log (`fin-q09`).
+
+`fin-q09` is held out: its log and expected issues were written before the log analyser (`core/loganalysis.py`), in a different log format and with attacks the first log doesn't have, and the analyser was not tuned on it. It checks that the analyser's rules aren't fitted to `api-access.log`. The `api_top10` and `attack_logs` sets score which category or technique IDs the answer names.
 
 ```powershell
 .\.venv\Scripts\python.exe -m eval.run_eval --dataset eval/datasets/fintech_v1.json --label X --repeats 3

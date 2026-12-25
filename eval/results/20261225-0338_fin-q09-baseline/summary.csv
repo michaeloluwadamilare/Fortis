@@ -1,0 +1,2 @@
+case_id,type,runs,errors,latency_s,issue_recall,issue_recall_core,precision_at_k,citations,citations_in_context,citations_not_in_corpus,truncated,findings,mapping_valid,mapping_valid_final,mapping_fit,mapping_fit_final,cwe_owasp_consistent,cve_recall,cve_wrong,manual_correctness_0_2,manual_notes
+fin-q09,chat,3,0,13.303,0.7,0.625,,6.333,,0.333,0,,,,,,,,,,
