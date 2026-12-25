@@ -214,9 +214,62 @@ def test_code_role_index_lists_the_common_cwes(monkeypatch):
     assert "[CWE_COMMON CWE-916]" not in general.split(grounding.INDEX_HEADER)[-1]
 
 
+def test_cti_role_index_lists_attack_techniques(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "rag_level", "standard")
+    vectorstore.add_user_document_chunks("eng-cti-index", "firewall.txt", ["permit tcp any any eq 3389"])
+    q = "Which MITRE ATT&CK techniques could an attacker use against this environment?"
+    cti = rag.build_context_block("eng-cti-index", q, role="cti")
+    general = rag.build_context_block("eng-cti-index", q, role="general")
+    assert "[MITRE_ATTACK T1133]" in cti and "[MITRE_ATTACK T1486]" in cti
+    assert "[MITRE_ATTACK T1486]" not in general.split(grounding.INDEX_HEADER)[-1]
+
+
 def test_common_cwes_are_not_searched_unless_asked_for():
     hits = vectorstore.query_frameworks_hybrid("Use of Password Hash With Insufficient Computational Effort", 20)
     hits += vectorstore.query_frameworks("Use of Password Hash With Insufficient Computational Effort", 20)
     assert hits and all(h["metadata"]["framework"] != "CWE_COMMON" for h in hits)
     own = vectorstore.query_frameworks_hybrid("password hash", 3, framework="CWE_COMMON")
     assert own and all(h["metadata"]["framework"] == "CWE_COMMON" for h in own)
+
+
+def test_owasp_api_top10_is_named_apart_from_the_web_top10():
+    assert grounding.named_frameworks("Map these to the OWASP API Security Top 10.") == ["OWASP_API_TOP10"]
+    assert grounding.named_frameworks("What are the OWASP Top 10 risks?") == ["OWASP_TOP10"]
+    ids = [h["metadata"]["control_id"] for h in grounding.listed_controls("OWASP_API_TOP10")]
+    assert sorted(ids) == sorted(f"API{n}:2023" for n in range(1, 11))
+
+
+def test_api_documents_get_the_api_top10_index(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "rag_level", "standard")
+    vectorstore.add_user_document_chunks("eng-api-index", "spec.yaml", ["openapi: 3.0.3\npaths:\n  /accounts/{id}:\n    get: {}"])
+    vectorstore.add_user_document_chunks("eng-fw-index", "fw.txt", ["permit tcp any any eq 3389"])
+    q = "What are the security issues in this document?"
+    api = rag.build_context_block("eng-api-index", q, role="general")
+    other = rag.build_context_block("eng-fw-index", q, role="general")
+    assert "[OWASP_API_TOP10 API1:2023] Broken Object Level Authorization" in api
+    assert "[OWASP_API_TOP10 API1:2023]" not in other
+
+
+def test_code_role_keeps_the_cwe_lists_ahead_of_the_api_index(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "rag_level", "standard")
+    vectorstore.add_user_document_chunks("eng-api-code", "app.py", ["@app.route('/api/users')\ndef users(): return md5(pw)"])
+    ctx = rag.build_context_block("eng-api-code", "What vulnerabilities are in this application?", role="code")
+    index = ctx.split(grounding.INDEX_HEADER)[-1]
+    assert "[CWE_COMMON CWE-916]" in index
+    if "[OWASP_API_TOP10 API1:2023]" in index:
+        assert index.index("[CWE_COMMON CWE-916]") < index.index("[OWASP_API_TOP10 API1:2023]")
+
+
+def test_cti_index_fits_attack_techniques_when_documents_fill_the_prompt(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "rag_level", "standard")
+    lines = [f'203.0.113.45 "POST /v2/auth/login HTTP/1.1" 401 user="user{i}@mail.example"' for i in range(400)]
+    chunks = ["\n".join(lines[i:i + 40]) for i in range(0, 400, 40)]
+    vectorstore.add_user_document_chunks("eng-cti-big", "access.log", chunks)
+    ctx = rag.build_context_block("eng-cti-big", "Which MITRE ATT&CK techniques do these logs show?", role="cti")
+    index = ctx.split(grounding.INDEX_HEADER)[-1]
+    assert "[MITRE_ATTACK T1110] Brute Force" in index and "[MITRE_ATTACK T1657] Financial Theft" in index
+    assert "[MITRE_ATTACK TA0006]" not in index  # tactics come from retrieval, not the index

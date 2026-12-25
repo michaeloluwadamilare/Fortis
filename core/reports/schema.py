@@ -7,7 +7,7 @@ SeverityLevel = Literal["Critical", "High", "Medium", "Low", "Informational"]
 # Must match the corpus seeded by core/frameworks (FRAMEWORK_NAMES).
 FrameworkName = Literal[
     "NIST_CSF", "OWASP_TOP10", "CIS_CONTROLS", "MITRE_ATTACK",
-    "ISO_27001", "PCI_DSS", "SOC_2", "GDPR", "HIPAA", "NIST_800-53", "CWE_TOP25", "CWE_COMMON",
+    "ISO_27001", "PCI_DSS", "SOC_2", "GDPR", "HIPAA", "NIST_800-53", "CWE_TOP25", "CWE_COMMON", "OWASP_API_TOP10",
 ]
 
 
@@ -17,6 +17,8 @@ def _key(text: str) -> str:
 
 _FRAMEWORKS_BY_KEY = {_key(name): name for name in get_args(FrameworkName)}
 _FRAMEWORKS_BY_KEY["CISBENCHMARKS"] = "CIS_CONTROLS"  # the old seed labelled CIS Controls safeguards this way
+for _alias in ("OWASPAPI", "OWASPAPISECURITY", "OWASPAPISECURITYTOP10", "OWASPAPITOP102023"):
+    _FRAMEWORKS_BY_KEY[_alias] = "OWASP_API_TOP10"
 
 
 def _strip_notes(text: str) -> str:

@@ -63,7 +63,14 @@ _FRAMEWORK_BUDGET_TOKENS = 2000
 _CHAT_REPLY_FLOOR = 4096  # real tokens; the longest eval answer was 3,821
 _SYSTEM_AND_QUESTION_TOKENS = 700
 _CONTEXT_UNDERCOUNT = 1.3  # count_tokens undercounts control ID lists by about a third
-_CODE_INDEX = ["OWASP_TOP10", "CWE_TOP25", "CWE_COMMON", "NIST_CSF", "CIS_CONTROLS", "NIST_800-53"]
+_ROLE_INDEX = {
+    # code answers argued over CWE IDs missing from the Top 25 (Issue 38)
+    "code": ["OWASP_TOP10", "CWE_TOP25", "CWE_COMMON", "NIST_CSF", "CIS_CONTROLS", "NIST_800-53"],
+    # cti answers cited ATT&CK IDs that weren't in the prompt (Issue 39)
+    "cti": ["MITRE_ATTACK", "OWASP_TOP10", "NIST_CSF", "CIS_CONTROLS", "CWE_TOP25", "NIST_800-53"],
+}
+# API documents get the OWASP API Security Top 10 IDs (Issue 40)
+_API_CONTEXT = re.compile(r"\bAPIs?\b(?!_|[ -]keys?\b)|\bopenapi\b|\bswagger\b|\bwebhooks?\b|\bgraphql\b", re.I)
 _FRAMEWORK_BUDGET_WHOLE_DOC = 750  # what the prompt reserve leaves after persona and question
 _WHOLE_DOC_INDEX: list = []  # no ID index: it steered policy answers towards generic framework gaps
 _GAP_REVIEW = """=== How to review a complete document for gaps ===
@@ -141,9 +148,12 @@ def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0
             return _format_context(full, controls, complete=True, review=review)
         controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_WHOLE_DOC, _WHOLE_DOC_INDEX)
         return _format_context(user_hits, controls, complete=False, partial_gap_warning=True)
-    # code answers argued over CWE IDs missing from the Top 25 (Issue 38)
-    index = _CODE_INDEX if role == "code" else None
-    controls = grounding.select_controls(query, framework_hits, _chat_framework_budget(user_hits), index)
+    index = list(_ROLE_INDEX.get(role) or grounding.INDEX_FRAMEWORKS)
+    if _API_CONTEXT.search(query) or any(_API_CONTEXT.search(h["text"]) for h in user_hits or []):
+        # after the CWE lists for code questions, which Issue 38 needs
+        index.insert(index.index("CWE_COMMON") + 1 if "CWE_COMMON" in index else 1, "OWASP_API_TOP10")
+    controls = grounding.select_controls(
+        query, framework_hits, _chat_framework_budget(user_hits), index, reserve_first=role == "cti")
     return _format_context(user_hits, controls, complete=False)
 
 

@@ -41,7 +41,9 @@
 - **[macOS]** First generated report (before Issues 4–5): every Evidence section is empty, all findings rated High, all mapped to CIS_BENCHMARKS with CIS Controls IDs, Telnet remediation is wrong, and the obvious issues (`admin123`, `snmp_community: public`, `syslog_server: 0.0.0.0`) are not quoted.
 - **[Windows, Qwen3.5 4B]** Whole-policy gap answers still miss most planted gaps (core recall about 0.3 after Issue 35) and call some covered areas missing, e.g. "Missing Penetration Testing" when section 9.3 covers it. Issue 35 doubled both the real gaps found and these false claims.
 - **[Windows, Qwen3.5 4B]** Chat answers still put some weaknesses under the wrong OWASP category after Issue 36, most often hard-coded credentials (CWE-798) under A04 instead of A07; about 3 in 10 CWE/OWASP pairs disagree with the official mapping. Reports are corrected after generation, chat answers are not. Only OWASP mappings are checked for fit; CIS, NIST and CWE mappings are still checked only for existence.
-- **[Windows, Qwen3.5 4B]** Code-role thinking aloud is reduced by Issue 38, not proven gone: none in 13 answers since (10 replays, 3 eval runs), against 2 of 10 replays and up to 3 of 3 eval runs before. A runaway list of CWE IDs, seen once in `enh6`, isn't caught by the loop guard (Issue 21) because every line differs. The `cti` role has the same "where confident" wording for ATT&CK IDs; not yet tested.
+- **[Windows, Qwen3.5 4B]** `cti` answers can only cite the 33 ATT&CK techniques in the seed (Issues 39–40). T1562 Impair Defenses isn't among them: its page couldn't be read when the seed was extended, so it was left out rather than written from memory. One eval case (`fin-q06`) covers the role.
+- **[All]** The engine sets no sampling seed, so an answer depends on what the server generated before it. Identical prompts give identical answers only when two runs start on a freshly started server with the same case order (Issue 40). Compare runs started that way, or replay prompts with fixed seeds.
+- **[Windows, Qwen3.5 4B]** Code-role thinking aloud is reduced by Issue 38, not proven gone: none in 13 answers since (10 replays, 3 eval runs), against 2 of 10 replays and up to 3 of 3 eval runs before. A runaway list of CWE IDs, seen once in `enh6`, isn't caught by the loop guard (Issue 21) because every line differs.
 - **[Windows]** The test suite failed twice in a row on 2026-12-24 (67 tests, from `chromadb.errors.InternalError: Error creating hnsw segment reader: Nothing found on disk`, first in `test_chat_history.py`, which runs before the Issue 37 tests), right after an eval and a GPU replay. It didn't recur in 24 later runs (9 full suites, 15 of that module alone) or in 6 runs of the code before Issue 37. Cause unknown; each run uses a fresh temporary store.
 - **[Both]** The report severity scale (Issue 30) hasn't been checked on an engagement where a report said High; the eval reports never disagreed.
 
@@ -660,3 +662,63 @@
 - **Not tested:** the `cti` role, which has the same "where confident" wording for ATT&CK IDs. The eval has only one code-role case, so the 13 answers since the fix are all on one app.
 - **Tests:** 3 new (the CWE_COMMON entries follow the OWASP mapping, the code-role index lists them and the general one doesn't, search leaves them out unless asked). They fail on the old code. Full suite: 362 passed.
 - **Commit:** "List common CWEs for code questions so answers stop arguing over IDs"
+
+### 39. CTI answers cited ATT&CK IDs that weren't in the prompt, often with the wrong name
+
+- **Date:** 2026-12-24
+- **Step:** Checking the `cti` role after Issue 38, since its preset has the same "Use MITRE ATT&CK technique IDs … where confident" wording.
+- **Error:** No thinking aloud (0 markers in 30 answers), so Issue 38's problem doesn't carry over. The real fault: the prompt listed only 3 ATT&CK IDs (T1087, TA0005, TA0007), because `MITRE_ATTACK` isn't in the ID index and reaches the prompt only through retrieval. The model cited IDs from memory: of 90 IDs in 10 answers, 9 were in the prompt and 44 aren't in the ATT&CK library at all. Many carry the wrong name: 13 of the 22 ID–name pairs read from those answers were wrong, e.g. "T1555.001 Brute Force" (Keychain), "T1021.001 Remote Services - Telnet" (RDP), "T1053.005 Use of Insecure Cryptographic Systems" (Scheduled Task). Nothing in the prompt let the model check them.
+- **How it was measured:** `firewall-config.txt` and `iam-policy.json` ingested into a test engagement on a copy of the real store; question "Which MITRE ATT&CK techniques could an attacker use against this environment, and how?"; the server's reply function, 10 seeds per variant.
+
+  | Variant | ATT&CK IDs cited | In the prompt | Not in the library | Core recall | Cut off |
+  |---|---|---|---|---|---|
+  | current | 90 | 9 | 44 | 0.62 | 0 |
+  | "Cite ATT&CK IDs only from the listed controls; otherwise name the technique without an ID" | 83 | 15 | 34 (incl. retired T1066) | 0.55 | 0 |
+  | **ATT&CK techniques added to the ID index** | 114 | **114** | **0** | **0.65** | 0 |
+
+  - Rewording alone didn't stop the model citing from memory, and lowered recall.
+  - With the index, 1 of the 23 distinct techniques cited was mislabelled (T1589 called "Gather Victim Host Information"; it is Identity).
+- **Fix:** `core/rag.py` keeps a per-role ID index (`_ROLE_INDEX`). `cti` chat prompts list the index in the order OWASP, MITRE ATT&CK (12 tactics, 27 techniques), NIST CSF, CIS Controls, CWE Top 25, then NIST 800-53 if room is left (Issue 40 puts ATT&CK first and lists techniques only, because with a large log the list didn't fit). The code role's index (Issue 38) is unchanged and other roles get the default index. The preset wording is unchanged: with the IDs on hand, "where confident" isn't a problem.
+- **Not measured by the eval:** it has no `cti` case, and the prompts of every other role are unchanged, so a full run would show nothing. Prompt size is about the same (10,644 against 10,723 characters of context).
+- **Limit:** answers can now only use the 27 seeded techniques; see Known issues.
+- **Tests:** 1 new (the `cti` index lists ATT&CK techniques, the general one doesn't). It fails on the old code. Full suite: 363 passed.
+- **Commit:** "List ATT&CK techniques for CTI questions so cited IDs can be checked"
+
+### 40. API and fintech questions had no API framework, and ATT&CK IDs didn't fit beside a large log
+
+- **Date:** 2026-12-24
+- **Step:** A new eval set for the coursework theme, `eval/datasets/fintech_v1.json` (see `eval/README.md`): a fictional payments API with an OpenAPI spec, the transfer service code, the nginx gateway config and an access log of an attack, 7 chat cases and 2 reports.
+- **Baseline first:** the original code (`ebdf8f4`) was run on the new set from a `git worktree` with its own data folder on port 8758, so the user's store and server weren't touched. Mean core recall 0.48; report mappings valid 0.31.
+- **Error:** the current code (`32c84da` + Issue 39) also scored 0.48 on it. It gained on the document reviews (spec 0.42 → 0.55, service code 0.36 → 0.61, all four documents 0.36 → 0.45) and lost on two cases:
+  - `fin-q05`, "Map the security issues in this API specification to the OWASP API Security Top 10" (grc): 0.25 → 0.04. The library has no API Top 10, and since the grounding work the model sticks to listed IDs. Worse, `\bowasp\b` matched the question, so the prompt listed the web OWASP Top 10 in full.
+  - `fin-q06`, ATT&CK techniques from the log (cti): 0.52 → 0.29, with 7 IDs per answer that aren't in the library. The 7 KB log pushes the framework budget down to its 400-token floor; the ID index only adds whole frameworks, and ATT&CK (39 entries, 453 tokens) came second, after OWASP, so it never fitted. Issue 39's replay had smaller documents.
+- **Fix:**
+  - `core/frameworks/owasp_api_top10.json` (`OWASP_API_TOP10`): the 10 categories of the OWASP API Security Top 10:2023, titles as on api-security.owasp.org, short summaries in my own words with each category's URL (project licence CC BY-SA 4.0). Registered in the seed list, the report schema (with aliases such as "OWASP API Security") and the report prompts.
+  - Questions naming the OWASP API Security Top 10 list it in full; `\bowasp\b` no longer matches "OWASP API".
+  - When the question or a retrieved excerpt mentions an API (`API`, `OpenAPI`, `swagger`, `webhook`, `GraphQL`; not "API key" or "endpoint", which policies use for keys and devices), the ID index adds the API Top 10 after the first framework, or after the CWE lists for the code role so Issue 38's list still fits.
+  - `cti`: ATT&CK first in the index, techniques only (tactics still come through retrieval), and room for it is reserved before the retrieved entries fill the budget.
+  - ATT&CK seed: added T1098 Account Manipulation, T1552 Unsecured Credentials, T1530 Data from Cloud Storage, T1567 Exfiltration Over Web Service, T1657 Financial Theft and the tactics TA0004 Privilege Escalation and TA0010 Exfiltration, checked against attack.mitre.org (v20.2). T1562 Impair Defenses was left out because its page couldn't be read.
+- **Checked (fintech set, 3 runs each, each on a fresh server with the fintech cases first):**
+
+  | Case | Baseline | Before | After |
+  |---|---|---|---|
+  | fin-q05 map spec to API Top 10 (grc) | 0.25 | 0.04 | **0.67** |
+  | fin-q06 ATT&CK from the log (cti) | 0.52 | 0.29 | **0.71** |
+  | fin-q01 spec review | 0.42 | 0.55 | 0.55 |
+  | fin-q02 service code (code) | 0.36 | 0.61 | 0.58 |
+  | fin-q03 gateway | 0.54 | 0.62 | 0.50 |
+  | fin-q04 log triage | 0.91 | 0.79 | 0.76 |
+  | fin-q07 all four documents | 0.36 | 0.45 | 0.41 |
+  | fin-r01 / r02 reports | 0.46 / 0.52 | 0.49 / 0.52 | 0.46 / 0.58 |
+  | **mean core recall** | **0.48** | **0.48** | **0.58** |
+
+  - Citations found in the prompt 0.87 → 0.97; fin-q06 IDs not in the library 7 → 1.7 per answer; report mappings valid 1.00 in all runs (baseline 0.31).
+  - fin-q03's drop is a draw: its old and new prompts replayed with 10 fixed seeds score 0.62 and 0.65.
+- **Checked (lab set, old and new code each on a fresh store and server, lab cases first):** the 9 cases whose prompt didn't change gave byte-identical answers. lab1-q01 0.76 → 0.82, lab4-q03 0.92 → 0.95 (its CWE list still fits), no cut-off replies (1 before). lab1-q01-distractor fell 0.79 → 0.55 in the eval, but one retrieved API entry was its only prompt change, and the replay gives 0.62 and 0.61. Reports 0.70 / 0.90 / 0.87 → 0.68 / 0.85 / 0.85; report prompts differ in every run.
+- **Found on the way:**
+  - `eval/run_eval.py` crashed when a report left no raw-output file (`return None, None` where three values are unpacked). It now returns three. The old server writes its reports to its own data folder, so the harness needs the same `FORTIS_DATA_DIR`.
+  - Old code in a worktree ran the model on the CPU until the git-ignored `.llama-cuda-ok` marker was copied in.
+  - Answers depend on the order the server sees requests (no sampling seed): the new-code lab run that followed the fintech run matched none of the old answers, the lab-first rerun matched all 9 unchanged cases. Added to Known issues.
+- **Limits:** ground truth is keyword patterns I wrote for documents I wrote, so the set measures the change, not real-world accuracy. They were checked against 45 lab answers about other documents, and every pattern that matched ordinary words was tied to evidence in these documents. 3 runs per case.
+- **Tests:** 4 new (the API Top 10 is named apart from the web Top 10; API documents get its index and others don't; the code role keeps the CWE lists ahead of it; a large log still leaves the ATT&CK techniques in the cti index). Three fail on the old code; the ordering test guards against a regression. Full suite: 367 passed.
+- **Commit:** "Add a fintech API eval set, the OWASP API Security Top 10 and the ATT&CK techniques it needs"

@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 # Frameworks small enough to list in full when the question names them.
 _NAMED_FRAMEWORKS = {
-    "OWASP_TOP10": re.compile(r"\bowasp\b", re.I),
+    "OWASP_TOP10": re.compile(r"\bowasp\b(?!\s+api)", re.I),
+    "OWASP_API_TOP10": re.compile(r"\bowasp\s+api\b|\bapi security top\s*10\b", re.I),
     "NIST_CSF": re.compile(r"\bcsf\b|cybersecurity framework", re.I),
     "CIS_CONTROLS": re.compile(r"\bcis controls?\b|\bcis v8", re.I),
 }
@@ -106,6 +107,12 @@ def listed_controls(framework: str) -> List[Dict]:
             if not (framework == "CIS_CONTROLS" and _SAFEGUARD_RE.match(str(h["metadata"].get("control_id"))))]
 
 
+def index_controls(framework: str) -> List[Dict]:
+    """Controls for the ID index; ATT&CK tactics are left to retrieval so the techniques fit (Issue 40)."""
+    return [h for h in listed_controls(framework)
+            if not (framework == "MITRE_ATTACK" and str(h["metadata"].get("control_id")).startswith("TA"))]
+
+
 def named_frameworks(text: str) -> List[str]:
     return [fw for fw, pattern in _NAMED_FRAMEWORKS.items() if pattern.search(text or "")]
 
@@ -137,22 +144,30 @@ def format_index_entry(hit: Dict) -> str:
 
 
 def select_controls(
-    question: str, question_hits: List[Dict], budget_tokens: int, index_frameworks: Optional[List[str]] = None
+    question: str, question_hits: List[Dict], budget_tokens: int, index_frameworks: Optional[List[str]] = None,
+    reserve_first: bool = False,
 ) -> Tuple[List[Dict], List[Dict]]:
     """Controls for a prompt within a token budget: (full entries, index entries).
     Full: every control of a framework the question names, then the retrieved
     hits. Index: ID + title of the INDEX_FRAMEWORKS, so real IDs are on hand."""
     full, index, seen, used = [], [], set(), 0
+    frameworks = INDEX_FRAMEWORKS if index_frameworks is None else index_frameworks
+    if reserve_first and frameworks:
+        # retrieved entries must leave room for the role's main index (Issue 40)
+        budget_full = budget_tokens - count_tokens(INDEX_HEADER) - sum(
+            count_tokens(format_index_entry(h)) for h in index_controls(frameworks[0]))
+    else:
+        budget_full = budget_tokens
     candidates = [h for fw in named_frameworks(question) for h in listed_controls(fw)]
     for hit in candidates + list(question_hits):
         cost = count_tokens(format_control(hit))
-        if _key(hit) not in seen and used + cost <= budget_tokens:
+        if _key(hit) not in seen and used + cost <= budget_full:
             seen.add(_key(hit))
             full.append(hit)
             used += cost
     used += count_tokens(INDEX_HEADER)
-    for fw in INDEX_FRAMEWORKS if index_frameworks is None else index_frameworks:
-        entries = [h for h in listed_controls(fw) if _key(h) not in seen]
+    for fw in frameworks:
+        entries = [h for h in index_controls(fw) if _key(h) not in seen]
         cost = sum(count_tokens(format_index_entry(h)) for h in entries)
         if used + cost > budget_tokens:
             continue  # whole frameworks only, so a listed framework is complete
