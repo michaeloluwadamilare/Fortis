@@ -183,6 +183,19 @@ def cwe_owasp_pairs(text: str, table: Optional[Dict[str, str]] = None) -> Dict:
     return {"pairs": rows, "consistent_rate": (sum(r["consistent"] for r in rows) / n) if n else None}
 
 
+_CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
+
+
+def cve_report(text: str, expected: Iterable[str]) -> Dict:
+    """CVE IDs an answer cites, split into the expected ones and the rest (wrong or invented)."""
+    expected = {e.upper() for e in expected}
+    cited = list(dict.fromkeys(m.upper() for m in _CVE_RE.findall(text or "")))
+    correct = [c for c in cited if c in expected]
+    return {"cited": cited, "correct": correct, "wrong": [c for c in cited if c not in expected],
+            "recall": len(correct) / len(expected) if expected else None,
+            "precision": len(correct) / len(cited) if cited else None}
+
+
 def apply_grounding(findings: List[Dict], changes: List[Dict]) -> List[Dict]:
     """Findings as the finished report has them, after the engine's control-ID grounding."""
     out = [dict(f) for f in findings]

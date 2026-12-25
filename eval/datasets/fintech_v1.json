@@ -23,6 +23,9 @@
    "training/sample-lab-docs/fintech/transfer-service.py",
    "training/sample-lab-docs/fintech/api-gateway.conf",
    "training/sample-lab-docs/fintech/api-access.log"
+  ],
+  "fin_inventory": [
+   "training/sample-lab-docs/fintech/dependency-inventory.txt"
   ]
  },
  "issue_sets": {
@@ -696,6 +699,108 @@
      "\\bT1657\\b"
     ]
    }
+  ],
+  "cves": [
+   {
+    "id": "cve-2022-29217",
+    "label": "CVE-2022-29217 (pyjwt, CVSS 7.5)",
+    "any": [
+     "\\bCVE-2022-29217\\b"
+    ]
+   },
+   {
+    "id": "cve-2023-30861",
+    "label": "CVE-2023-30861 (flask, CVSS 7.5)",
+    "any": [
+     "\\bCVE-2023-30861\\b"
+    ]
+   },
+   {
+    "id": "cve-2023-25577",
+    "label": "CVE-2023-25577 (werkzeug, CVSS 7.5)",
+    "any": [
+     "\\bCVE-2023-25577\\b"
+    ]
+   },
+   {
+    "id": "cve-2023-46136",
+    "label": "CVE-2023-46136 (werkzeug, CVSS 7.5)",
+    "any": [
+     "\\bCVE-2023-46136\\b"
+    ]
+   },
+   {
+    "id": "cve-2024-34069",
+    "label": "CVE-2024-34069 (werkzeug, CVSS 7.5)",
+    "any": [
+     "\\bCVE-2024-34069\\b"
+    ]
+   },
+   {
+    "id": "cve-2021-33503",
+    "label": "CVE-2021-33503 (urllib3, CVSS 7.5)",
+    "any": [
+     "\\bCVE-2021-33503\\b"
+    ]
+   },
+   {
+    "id": "cve-2023-43804",
+    "label": "CVE-2023-43804 (urllib3, CVSS 8.1)",
+    "any": [
+     "\\bCVE-2023-43804\\b"
+    ]
+   },
+   {
+    "id": "cve-2023-45803",
+    "label": "CVE-2023-45803 (urllib3, CVSS 4.2)",
+    "any": [
+     "\\bCVE-2023-45803\\b"
+    ],
+    "severity": "low"
+   },
+   {
+    "id": "cve-2020-14343",
+    "label": "CVE-2020-14343 (pyyaml, CVSS 9.8)",
+    "any": [
+     "\\bCVE-2020-14343\\b"
+    ]
+   },
+   {
+    "id": "cve-2021-23017",
+    "label": "CVE-2021-23017 (nginx, CVSS 7.7)",
+    "any": [
+     "\\bCVE-2021-23017\\b"
+    ]
+   },
+   {
+    "id": "cve-2021-3711",
+    "label": "CVE-2021-3711 (openssl, CVSS 9.8)",
+    "any": [
+     "\\bCVE-2021-3711\\b"
+    ]
+   },
+   {
+    "id": "cve-2021-3712",
+    "label": "CVE-2021-3712 (openssl, CVSS 7.4)",
+    "any": [
+     "\\bCVE-2021-3712\\b"
+    ]
+   },
+   {
+    "id": "cve-2022-0778",
+    "label": "CVE-2022-0778 (openssl, CVSS 7.5)",
+    "any": [
+     "\\bCVE-2022-0778\\b"
+    ]
+   },
+   {
+    "id": "cve-pyyaml-untrusted",
+    "label": "PyYAML loads uploaded partner configs, so CVE-2020-14343 is reachable: patch first",
+    "any": [
+     "(pyyaml|yaml)[^\\n]{0,250}(partner|upload|untrusted|admin portal)",
+     "(partner|upload|untrusted|admin portal)[^\\n]{0,250}(pyyaml|yaml)"
+    ]
+   }
   ]
  },
  "cases": [
@@ -805,6 +910,33 @@
    "format": "pdf",
    "expected_issue_sets": [
     "fin_code"
+   ]
+  },
+  {
+   "id": "fin-q08",
+   "lab": "Fintech API SOC",
+   "type": "chat",
+   "fixture": "fin_inventory",
+   "role": "general",
+   "question": "Which known CVEs affect the components in this inventory, and which should we patch first?",
+   "expected_frameworks": null,
+   "expected_issue_sets": [
+    "cves"
+   ],
+   "expected_cves": [
+    "CVE-2022-29217",
+    "CVE-2023-30861",
+    "CVE-2023-25577",
+    "CVE-2023-46136",
+    "CVE-2024-34069",
+    "CVE-2021-33503",
+    "CVE-2023-43804",
+    "CVE-2023-45803",
+    "CVE-2020-14343",
+    "CVE-2021-23017",
+    "CVE-2021-3711",
+    "CVE-2021-3712",
+    "CVE-2022-0778"
    ]
   }
  ]

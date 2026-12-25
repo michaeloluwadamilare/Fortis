@@ -1,0 +1,25 @@
+LedgerLoop Payments Platform - component inventory
+Exported from the build pipeline for the quarterly vulnerability review.
+Environment: production (payments-api, transfer-service, edge gateway)
+
+== Edge gateway (api.ledgerloop.example) ==
+nginx/1.18.0 built with OpenSSL 1.1.1k  25 Mar 2021
+Host OS: Ubuntu 20.04 LTS (last patched 2023-02-14)
+
+== transfer-service (requirements.txt, pinned) ==
+flask==2.2.2
+werkzeug==2.2.2
+pyjwt==1.7.1
+requests==2.31.0
+urllib3==1.26.4
+pyyaml==5.3.1
+jinja2==3.1.4
+cryptography==42.0.5
+gunicorn==20.1.0
+psycopg2-binary==2.9.9
+
+== Notes from the platform team ==
+- The gateway image has not been rebuilt since it was first deployed.
+- transfer-service pins were frozen for the PCI DSS audit and not updated since.
+- requests and jinja2 were upgraded in the last sprint after a scanner alert.
+- PyYAML is used to load partner configuration files uploaded through the admin portal.

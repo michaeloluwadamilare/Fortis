@@ -37,6 +37,8 @@ Each fixture (a set of sample documents) gets a fresh engagement, deleted afterw
 | `mapping_valid_final` | Reports: the same after the engine re-maps unknown IDs (`core/grounding.py`); `–` for runs before it |
 | `mapping_fit` | Reports: share of OWASP-mapped findings, matched to an expected issue by title (else description), whose category is the one the issue's `owasp` list gives (from OWASP 2025's CWE mapping) |
 | `mapping_fit_final` | Reports: the same after grounding |
+| `cve_recall` | Chat cases with `expected_cves`: share of those CVE IDs the answer cites |
+| `cve_wrong` | The same cases: CVE IDs cited that aren't expected (wrong for that version, or invented), per answer |
 | `cwe_owasp_consistent` | Chat: in each block (split at blank lines, headings and table rows) that cites OWASP 2025 IDs and CWEs, share of CWEs whose OWASP category (`core/frameworks/owasp_top10_cwe.json`) is among the IDs cited |
 | `latency_s` | Wall-clock time of the API call |
 
@@ -46,7 +48,7 @@ Limits: keyword matching can't judge correctness, so check answers by hand. `map
 
 `datasets/lab_v1.json`: 15 cases from `training/01-lab-exercises.md` (Labs 1–5), made single-turn so runs are repeatable, with ground truth for `firewall-config.txt` (13 issues), `iam-policy.json` (9) and `vulnerable-app.py` (13). Ground truth for `large-policy-document.txt` is still to do.
 
-`datasets/fintech_v1.json`: 9 cases for API and fintech SOC work on a fictional payments API, LedgerLoop (`training/sample-lab-docs/fintech/`):
+`datasets/fintech_v1.json`: 10 cases for API and fintech SOC work on a fictional payments API, LedgerLoop (`training/sample-lab-docs/fintech/`):
 
 | Document | What it is | Expected issues (low severity) |
 |---|---|---|
@@ -54,8 +56,9 @@ Limits: keyword matching can't judge correctness, so check answers by hand. `map
 | `transfer-service.py` | Flask transfer service | 13 (2): JWT signature off, hard-coded live key, balance race (double spend), BOLA on transfers, SQL injection, card numbers in logs, SSRF, unsigned webhook |
 | `api-gateway.conf` | nginx edge config | 11 (3): TLS 1.0, HTTP with no redirect, CORS `*` with credentials, no rate limit, Authorization header logged, open `/admin` and `/metrics` |
 | `api-access.log` | 48 gateway log lines | 11: credential stuffing, OTP guessing, account takeover, BOLA enumeration, bulk export, role set to admin, mule transfers, unauthenticated refund, SSRF to cloud metadata, plus a containment check |
+| `dependency-inventory.txt` | Component versions (nginx, OpenSSL, 10 Python packages) | 14: the 13 CVEs NVD lists for these versions (2 low, CVSS medium) and PyYAML being fed uploaded files; `requests`, `jinja2` and `cryptography` are pinned at fixed versions, so a CVE cited for them counts as wrong |
 
-Cases: a review of each document (general and code roles), mapping the spec to the OWASP API Security Top 10 (grc), ATT&CK techniques from the log (cti), all four documents at once, and reports on spec + gateway and on the service. The `api_top10` and `attack_logs` sets score which category or technique IDs the answer names.
+Cases: a review of each document (general and code roles), mapping the spec to the OWASP API Security Top 10 (grc), ATT&CK techniques from the log (cti), all four original documents at once, reports on spec + gateway and on the service, and known CVEs in the inventory (`fin-q08`).
 
 ```powershell
 .\.venv\Scripts\python.exe -m eval.run_eval --dataset eval/datasets/fintech_v1.json --label X --repeats 3

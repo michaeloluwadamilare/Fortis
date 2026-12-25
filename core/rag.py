@@ -5,6 +5,7 @@ from .config import settings
 from . import vectorstore
 from .token_utils import count_tokens
 from . import grounding
+from . import cve
 
 SYSTEM_PERSONA = """You are Fortis, a senior cybersecurity consultant AI. You help clients \
 with security work: reviewing documents, configurations, code, and logs; explaining \
@@ -141,30 +142,44 @@ def build_context_block(engagement_id: str, query: str, reserved_tokens: int = 0
 
     if is_whole_document_question(query):
         full = _whole_documents(engagement_id, reserved_tokens)
+        facts = _document_facts(engagement_id, query, full or [])
+        if full is not None and facts:
+            # the facts take room from the documents, not the prompt reserve
+            full = _whole_documents(engagement_id, reserved_tokens + count_tokens(facts))
         if full is not None:
             review = _gap_review()
             budget = max(0, _FRAMEWORK_BUDGET_WHOLE_DOC - count_tokens(review))  # both come out of the prompt reserve
             controls = grounding.select_controls(query, framework_hits, budget, _WHOLE_DOC_INDEX)
-            return _format_context(full, controls, complete=True, review=review)
-        controls = grounding.select_controls(query, framework_hits, _FRAMEWORK_BUDGET_WHOLE_DOC, _WHOLE_DOC_INDEX)
-        return _format_context(user_hits, controls, complete=False, partial_gap_warning=True)
+            return _format_context(full, controls, complete=True, review=review, facts=facts)
+        facts = _document_facts(engagement_id, query, user_hits)
+        budget = max(0, _FRAMEWORK_BUDGET_WHOLE_DOC - count_tokens(facts))
+        controls = grounding.select_controls(query, framework_hits, budget, _WHOLE_DOC_INDEX)
+        return _format_context(user_hits, controls, complete=False, partial_gap_warning=True, facts=facts)
     index = list(_ROLE_INDEX.get(role) or grounding.INDEX_FRAMEWORKS)
     if _API_CONTEXT.search(query) or any(_API_CONTEXT.search(h["text"]) for h in user_hits or []):
         # after the CWE lists for code questions, which Issue 38 needs
         index.insert(index.index("CWE_COMMON") + 1 if "CWE_COMMON" in index else 1, "OWASP_API_TOP10")
+    facts = _document_facts(engagement_id, query, user_hits)
     controls = grounding.select_controls(
-        query, framework_hits, _chat_framework_budget(user_hits), index, reserve_first=role == "cti")
-    return _format_context(user_hits, controls, complete=False)
+        query, framework_hits, _chat_framework_budget(user_hits, count_tokens(facts)), index,
+        reserve_first=role == "cti")
+    return _format_context(user_hits, controls, complete=False, facts=facts)
 
 
-def _chat_framework_budget(user_hits) -> int:
+def _document_facts(engagement_id: str, query: str, hits) -> str:
+    """Facts Fortis works out itself: known CVEs for the component versions named."""
+    return cve.format_block([query] + [h["text"] for h in hits or []])
+
+
+def _chat_framework_budget(user_hits, extra_tokens: int = 0) -> int:
     """Shrinks the controls (mostly the ID index) so the reply keeps _CHAT_REPLY_FLOOR."""
-    docs = sum(count_tokens(h["text"]) for h in user_hits or [])
+    docs = sum(count_tokens(h["text"]) for h in user_hits or []) + extra_tokens
     room = (settings.n_ctx - _CHAT_REPLY_FLOOR - _SYSTEM_AND_QUESTION_TOKENS) / _CONTEXT_UNDERCOUNT - docs
     return max(400, min(_FRAMEWORK_BUDGET_TOKENS, int(room)))
 
 
-def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bool = False, review: str = "") -> str:
+def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bool = False, review: str = "",
+                    facts: str = "") -> str:
     """controls: (full entries, index entries) from grounding.select_controls."""
     parts = []
     if user_hits and complete:
@@ -185,6 +200,8 @@ def _format_context(user_hits, controls, complete: bool, partial_gap_warning: bo
     else:
         parts.append("=== No uploaded documents matched this query ===")
 
+    if facts:
+        parts.append(facts)
     if review:
         parts.append(review)
     if controls[0] or controls[1]:

@@ -2,7 +2,7 @@
 
 Five hands-on labs for the Fortis desktop app — a fully local AI cybersecurity advisor. Everything runs on your machine: no cloud, no accounts, no code. You launch the app, create engagements, attach documents, chat, and generate consultant reports.
 
-**Total lab time:** ~70–75 minutes. Labs 1–5 are sequential; Labs 2, 3 and 5 reuse engagements from earlier labs; Labs 4 and 6 create new ones. Lab 6 is the API and fintech SOC scenario.
+**Total lab time:** ~75–80 minutes. Labs 1–5 are sequential; Labs 2, 3 and 5 reuse engagements from earlier labs; Labs 4 and 6 create new ones. Lab 6 is the API and fintech SOC scenario.
 
 **Prerequisites:** Completed setup per `05-setup-guide.md` — running `setup.ps1` once checks Python, creates a virtual environment, installs dependencies and the llama.cpp engine, runs the offline self-tests, and opens Fortis. All lab files are in `training\sample-lab-docs\` inside the Fortis folder.
 
@@ -145,11 +145,11 @@ In the Lab 4 engagement ask for `a sequence diagram of the incident response flo
 
 ---
 
-## Lab 6: API and fintech SOC (~15 min)
+## Lab 6: API and fintech SOC (~20 min)
 
 **Objective:** Review a payments API the way an API or fintech SOC team would: the spec, the service code, the gateway, and the logs of an attack.
 
-**Duration:** ~15 minutes
+**Duration:** ~20 minutes
 
 ### Steps
 
@@ -159,6 +159,7 @@ In the Lab 4 engagement ask for `a sequence diagram of the incident response flo
 4. Switch to **General** and ask: `Analyse these API access logs. What attacks happened, in what order, and what should the SOC do now?` The log shows credential stuffing from `203.0.113.45`, OTP guessing, account takeover of `d.mensah`, account enumeration, a bulk export, a role change to admin, transfers to `acct-77310`, an unauthenticated refund and SSRF to the cloud metadata service.
 5. Switch to **CTI** and ask: `Which MITRE ATT&CK techniques do these logs show, in attack order?`
 6. Generate a report (`/report pdf`).
+7. Attach `dependency-inventory.txt` and ask: `Which known CVEs affect the components in this inventory, and which should we patch first?` Expect the CVEs NVD lists for these versions (e.g. CVE-2020-14343 in PyYAML 5.3.1, CVE-2022-0778 in OpenSSL 1.1.1k, CVE-2021-23017 in nginx 1.18.0) and none for `requests`, `jinja2` or `cryptography`, which are pinned at fixed versions. PyYAML should come first: the platform team's note says it loads uploaded partner files.
 
 ### Expected result
 
