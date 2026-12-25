@@ -383,3 +383,15 @@ def test_model_status_endpoint_exposes_hardware_fields():
         assert key in data
     assert hw["offload"] in ("full", "partial", "cpu", "unknown")
     assert hw["backend_wheel"] in ("cuda", "cpu", "none")
+
+
+def test_model_status_reports_the_model_path_override(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from server.app import app as server_app
+
+    gguf = tmp_path / "Override-8B.gguf"
+    gguf.write_bytes(b"")
+    monkeypatch.setenv("FORTIS_MODEL_PATH", str(gguf))
+    with TestClient(server_app) as client:
+        data = client.get("/api/model/status").json()
+    assert data["active_model"] == str(gguf)

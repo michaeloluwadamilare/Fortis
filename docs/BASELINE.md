@@ -69,4 +69,24 @@ Reading these:
 - The lab mean moves little because 6 of its 15 cases were already at or near 1.00. The gains there are in grounding: citations that are really in the retrieved context (0.21 → 0.99) and report mappings that are valid (0.66 → 1.00). Three lab cases dropped (lab1-q01-distractor, lab3-r02, lab4-q02). Answers vary between runs because the engine sets no sampling seed, so a change of about 0.1 on one case over 3 runs is within that spread.
 - The fintech set was written for this project's theme, and its cases were used while building the enhancements, so it favours them. fin-q09 and its log were written before the log analyser's rules were tested on them and weren't used to tune the analyser.
 - `citations_not_in_corpus` is 3.67 on fin-q08 and these aren't invented: they are CWE IDs (CWE-120, CWE-400 and others) that NVD tags on the CVEs, which the CVE block prints. The scorer only checks citations against the framework corpus.
-- The Llama-3.1-8B comparison above is still to run.
+
+## Comparison model: Llama-3.1-8B (2026-12-25)
+
+The same code (7ef0dd7 plus the status fix below) and both eval sets, 3 repeats, with `Llama-3.1-8B-Instruct-Q3_K_M.gguf` loaded through `FORTIS_MODEL_PATH` and `FORTIS_N_CTX=12288`, which is what choosing the `8b-llama` tier sets. It ran on a separate server with its own new data folder, so the user's store and model choice weren't touched. Runs `20261225-0530_llama8b-lab` and `20261225-0540_llama8b-fin`. Qwen3.5 4B scored the same on a new data folder earlier that day (`20261225-0443_std-lab` 0.77, `20261225-0450_std-fin` 0.71), so the store doesn't explain the gap.
+
+| Measure | Qwen3.5 4B (final) | Llama-3.1-8B |
+|---|---|---|
+| Lab core issue recall | 0.77 | 0.52 |
+| Fintech core issue recall | 0.69 | 0.45 |
+| Report findings per report (lab / fintech) | 10.1 / 8.0 | 5.9 / 3.7 |
+| Report mapping validity | 1.00 | 1.00 |
+| Citations found in retrieved context (lab / fintech) | 0.99 / 0.99 | 1.00 / 0.86 |
+| Expected CVEs cited (fin-q08) | 0.87 | 0.87 |
+| Cut-off replies | 0 of 78 | 6 of 78 |
+| Median chat latency (lab / fintech) | 9.7 s / 12.6 s | 4.8 s / 5.8 s |
+
+- Llama answers faster and shorter. Its chat answers are generic more often (lab1-q01: an OWASP list without the app's own issues, core recall 0.21 against 0.82), and its reports list about half as many findings.
+- All three of its lab2-q03 answers (four documents) ran to about 36,000 characters and stopped at the context limit, as did one answer each on fin-q03, fin-q07 and fin-q08.
+- The grounding works the same for both models: mapping validity is 1.00 and CVE recall 0.87 for both, because those come from Fortis's checks and the CVE list, not from the model.
+- **Answer to the question above:** on this hardware the enhanced 4B default is better than switching to the larger model the app suggests for a 16 GB GPU. The default stays Qwen3.5 4B.
+- **Found on the way:** the server reported the app's chosen model instead of the one loaded through `FORTIS_MODEL_PATH`, so the harness (and the app's "Active file" line) named Qwen for these runs. The status now reports the loaded path; the two run folders were corrected by hand.

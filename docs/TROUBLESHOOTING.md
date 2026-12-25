@@ -803,3 +803,13 @@
 - **Tried and reverted:** Critical extended with "or unauthorised movement of money", "an interactive debugger reachable over the network" added to High and "verbose error messages" in place of "debug mode" in Medium. 3 lab and 2 fintech reports, 3 runs each, before and after on fresh servers: severity fit 55 of 72 → 51 of 69. The lab app's debugger moved to High (Medium 3 of 3 → High 2 of 3) but the fintech service's moved to Medium (High 3 of 6 → 1 of 6), and the refund endpoint went from Critical 2 of 3 to 0 of 3. That's run-to-run spread, not an effect, so the rubric is unchanged. The measure and labels stay, so later changes can be checked.
 - **Found on the way:** one report in the "after" run failed: both attempts reached the 3,072-token reply limit before the JSON closed (about 12,800 characters of findings on spec + gateway). 1 of 228 eval reports so far; added to Known issues.
 - **Commit:** with Issue 43.
+
+### 45. Model status named the app's chosen model, not the one loaded through `FORTIS_MODEL_PATH`
+
+- **Date:** 2026-12-25
+- **Step:** Llama-3.1-8B comparison on a separate server, started with `FORTIS_MODEL_PATH` pointing at the Llama GGUF.
+- **Error:** the server log showed "Loading GGUF: Llama-3.1-8B-Instruct-Q3_K_M.gguf", but the eval runs recorded `model=Qwen3.5-4B-Q4_K_M.gguf`.
+- **Cause:** `/api/model/status` returned `model_manager.current_selection()`, the tier saved in `active_model.json`. The engine loads `current_model_path()`, which checks `FORTIS_MODEL_PATH` first. The app's "Active file" line reads the same field, so it was wrong too whenever the variable was set.
+- **Fix:** `server/app.py` returns `current_model_path()`. The two Llama run folders were corrected by hand.
+- **Tests:** 1 new in `desktop/tests/test_hardware_offload.py` (the status names the override file); it fails before the fix.
+- **Commit:** "Compare with Llama-3.1-8B and report the model actually loaded"

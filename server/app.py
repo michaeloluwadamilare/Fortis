@@ -62,7 +62,7 @@ async def model_status():
         "suggested_tier": suggest_tier(hw),
         "suggested_tiers": suggest_tiers(hw),
         "tiers": model_manager.tier_status(),
-        "active_model": model_manager.current_selection(),
+        "active_model": engine.llama_engine.current_model_path(),
         "loaded": engine.llama_engine._STATE["model"] is not None,
         "load_error": engine.llama_engine._STATE["error"],
         "warning": warning,
