@@ -138,6 +138,7 @@ def run_report(client, case, engagement_id, corpus_ids, issues):
         "severity": scoring.severity_spread(findings),
         "mappings": scoring.mapping_validity(findings, corpus_ids),
         "mapping_fit": scoring.mapping_fit(findings, issues),
+        "severity_fit": scoring.severity_fit(findings, issues),
         **({"grounding": grounding,
             "mappings_final": scoring.mapping_validity(scoring.apply_grounding(findings, grounding), corpus_ids),
             "mapping_fit_final": scoring.mapping_fit(scoring.apply_grounding(findings, grounding), issues)}
@@ -183,6 +184,7 @@ def summarise(results):
             "mapping_fit": _mean([x["mapping_fit"]["fit_rate"] for x in res if "mapping_fit" in x]),
             "mapping_fit_final": _mean([x["mapping_fit_final"]["fit_rate"] for x in res if "mapping_fit_final" in x]),
             "cwe_owasp_consistent": _mean([x["cwe_owasp"]["consistent_rate"] for x in res if "cwe_owasp" in x]),
+            "severity_fit": _mean([x["severity_fit"]["fit_rate"] for x in res if "severity_fit" in x]),
             "cve_recall": _mean([x["cves"]["recall"] for x in res if "cves" in x]),
             "cve_wrong": _mean([len(x["cves"]["wrong"]) for x in res if "cves" in x]),
         })
@@ -246,7 +248,7 @@ def write_outputs(out_dir, meta, results, rows):
 
     cols = ["case_id", "type", "runs", "errors", "latency_s", "issue_recall", "issue_recall_core", "precision_at_k",
             "citations", "citations_in_context", "citations_not_in_corpus", "truncated", "findings", "mapping_valid", "mapping_valid_final",
-            "mapping_fit", "mapping_fit_final", "cwe_owasp_consistent", "cve_recall", "cve_wrong"]
+            "mapping_fit", "mapping_fit_final", "cwe_owasp_consistent", "severity_fit", "cve_recall", "cve_wrong"]
     lines = [
         f"# Eval run: {meta['label']}",
         "",

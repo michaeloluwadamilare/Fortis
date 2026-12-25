@@ -1,5 +1,6 @@
+import logging
 import uuid
-from typing import List, Dict, Optional
+from typing import Callable, List, Dict, Optional
 
 import chromadb
 from chromadb.config import Settings as ChromaSettings
@@ -8,16 +9,38 @@ from .config import settings
 from . import bm25 as bm25_index
 from .embeddings import embed_texts, embed_query
 
-_client = chromadb.PersistentClient(
-    path=settings.chroma_persist_dir,
-    settings=ChromaSettings(anonymized_telemetry=False),
-)
+log = logging.getLogger(__name__)
 
 USER_DOCS_COLLECTION = "user_documents"
 FRAMEWORKS_COLLECTION = "security_frameworks"
 
-_user_docs = _client.get_or_create_collection(USER_DOCS_COLLECTION)
-_frameworks = _client.get_or_create_collection(FRAMEWORKS_COLLECTION)
+
+def _open():
+    global _client, _user_docs, _frameworks
+    _client = chromadb.PersistentClient(
+        path=settings.chroma_persist_dir,
+        settings=ChromaSettings(anonymized_telemetry=False),
+    )
+    _user_docs = _client.get_or_create_collection(USER_DOCS_COLLECTION)
+    _frameworks = _client.get_or_create_collection(FRAMEWORKS_COLLECTION)
+
+
+_open()
+
+
+def _search(run: Callable[[], Dict]) -> Dict:
+    """Runs a Chroma query, reopening the store once if Chroma's index reader gets stuck.
+    chromadb 1.5.9 can fail every later search of a process with "Nothing found on disk"
+    while the data is intact; a new client reads it again (Issue 43)."""
+    try:
+        return run()
+    except chromadb.errors.InternalError as e:
+        if "Nothing found on disk" not in str(e):
+            raise
+        log.warning("Chroma index reader failed (%s); reopening the store and retrying once", e)
+        chromadb.api.client.SharedSystemClient.clear_system_cache()
+        _open()
+        return run()
 # listed in code-role prompts only; kept out of search so other prompts don't change (Issue 38)
 INDEX_ONLY_FRAMEWORKS = ["CWE_COMMON"]
 _SEARCHABLE = {"framework": {"$nin": INDEX_ONLY_FRAMEWORKS}}
@@ -49,21 +72,23 @@ def add_user_document_chunks(
 
 
 def query_user_documents(engagement_id: str, query: str, top_k: int) -> List[Dict]:
-    result = _user_docs.query(
-        query_embeddings=[embed_query(query)],
+    embedding = embed_query(query)
+    result = _search(lambda: _user_docs.query(
+        query_embeddings=[embedding],
         n_results=top_k,
         where={"engagement_id": engagement_id},
-    )
+    ))
     return _flatten(result)
 
 
 def query_frameworks(query: str, top_k: int, framework: Optional[str] = None) -> List[Dict]:
     where = {"framework": framework} if framework else _SEARCHABLE
-    result = _frameworks.query(
-        query_embeddings=[embed_query(query)],
+    embedding = embed_query(query)
+    result = _search(lambda: _frameworks.query(
+        query_embeddings=[embedding],
         n_results=top_k,
         where=where,
-    )
+    ))
     return _flatten(result)
 
 

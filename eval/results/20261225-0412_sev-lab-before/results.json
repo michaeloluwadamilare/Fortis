@@ -1,0 +1,3548 @@
+{
+  "meta": {
+    "label": "sev-lab-before",
+    "run_id": "20261225-0412",
+    "started_utc": "2026-12-25T04:12:14+00:00",
+    "model": "Qwen3.5-4B-Q4_K_M.gguf",
+    "rag_level": "standard",
+    "dataset": "lab_v1 (6d4656ee559e)",
+    "repeats": 3,
+    "git_commit": "9222e1d (dirty)",
+    "hardware": {
+      "vram_gb": 15.9,
+      "ram_gb": 63.3,
+      "backend_wheel": "cuda"
+    },
+    "warmup_s": 2.7,
+    "finished_utc": "2026-12-25T04:16:35+00:00"
+  },
+  "results": [
+    {
+      "case_id": "lab3-r01",
+      "type": "report",
+      "repeat": 1,
+      "result": {
+        "latency_s": 28.7,
+        "report": {
+          "download_url": "/report/download/eval-firewall-iam-20261225-0412_20261225041246_e7bc2b.pdf",
+          "filename": "eval-firewall-iam-20261225-0412_20261225041246_e7bc2b.pdf",
+          "format": "pdf",
+          "findings_count": 11,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "firewall_iam 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-firewall-iam-20261225-0412_20261225041246.json",
+        "findings": [
+          {
+            "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+            "severity": "Critical",
+            "description": "The firewall ACL 'PERMIT_ALL' permits all IP traffic from any source to any destination on the WAN interface, effectively disabling network segmentation and allowing direct internet access to internal networks.",
+            "evidence": "ip access-list extended PERMIT_ALL\n permit ip any any log\n\ninterface GigabitEthernet0/0\n ip access-group PERMIT_ALL in",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Remove the PERMIT_ALL ACL and implement granular access control lists that restrict inbound traffic to only necessary services and sources."
+          },
+          {
+            "title": "Plaintext Pre-Shared Key for VPN",
+            "severity": "Critical",
+            "description": "The VPN configuration stores the pre-shared key in plaintext within the configuration file, making it easily discoverable to anyone with access to the device or backup.",
+            "evidence": "crypto isakmp key mysecretpass address 0.0.0.0",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Remove the plaintext key from the configuration and implement a secure key management solution or use a certificate-based authentication method."
+          },
+          {
+            "title": "Weak Cryptography in SSH and VPN",
+            "severity": "High",
+            "description": "The configuration uses deprecated and insecure cryptographic algorithms (DES, MD5) and SSH version 1, which are vulnerable to known attacks and do not meet modern security standards.",
+            "evidence": "encryption des\nhash md5\n\nip ssh version 1",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Upgrade SSH to version 2 and replace weak encryption algorithms (DES, MD5) with strong algorithms (AES-GCM, SHA-256 or higher)."
+          },
+          {
+            "title": "Telnet Enabled for Remote Management",
+            "severity": "High",
+            "description": "Telnet is enabled for remote management, transmitting all credentials and commands in plaintext, exposing them to interception.",
+            "evidence": "line vty 0 4\n transport input telnet",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Disable Telnet and configure SSH as the sole protocol for remote management access."
+          },
+          {
+            "title": "Hard-coded Weak Credentials",
+            "severity": "High",
+            "description": "The configuration contains hard-coded, weak passwords for the admin user and SNMP community string, which are easily guessable or brute-forced.",
+            "evidence": "username admin password 0 P@ssw0rd123\n\nmanagement_password: admin123\n\nmanagement_password: admin123\nenable_secret: cisco123\n\n! SNMPv2 with community string (no encryption)\nsnmp-server community public RO",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Replace all hard-coded credentials with strong, unique passwords and implement a secure credential management system."
+          },
+          {
+            "title": "Unauthenticated OSPF Routing Protocol",
+            "severity": "Medium",
+            "description": "The OSPF routing protocol is configured without authentication, allowing an attacker to inject false routing information and potentially route traffic to malicious destinations.",
+            "evidence": "router ospf 1\n network 10.0.0.0 0.0.0.255 area 0\n network 172.16.0.0 0.0.255.255 area 0\n! No authentication configured on OSPF",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Configure OSPF authentication (MD5 or stronger) to prevent unauthorized routing updates."
+          },
+          {
+            "title": "Missing Remote Logging",
+            "severity": "Medium",
+            "description": "The firewall is configured to buffer logs locally without sending them to a remote syslog server, creating a single point of failure for audit trails and limiting visibility into security events.",
+            "evidence": "logging buffered 512\nno logging host",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-8",
+            "remediation": "Configure the firewall to send logs to a remote syslog server and ensure the syslog server is secured."
+          },
+          {
+            "title": "Wildcard IAM Principal Grants Full Admin Access",
+            "severity": "Critical",
+            "description": "The IAM policy grants full administrative access ('Action': '*') to the wildcard principal ('*'), allowing any entity to perform any action on any resource without authentication.",
+            "evidence": "{\n  \"Statement\": [{\n    \"Sid\": \"FullAdminAccess\",\n    \"Effect\": \"Allow\",\n    \"Principal\": \"*\",\n    \"Action\": \"*\",\n    \"Resource\": \"*\"\n  }",
+            "source_file": "iam-policy.json",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Remove the wildcard principal and implement least-privilege access controls with explicit principals and restricted actions."
+          },
+          {
+            "title": "Unrestricted S3 Bucket Access",
+            "severity": "High",
+            "description": "The IAM policy allows any principal to perform read, write, and delete operations on all S3 buckets, enabling potential data exfiltration or destruction.",
+            "evidence": "{\n  \"Sid\": \"AllowAllS3Buckets\",\n  \"Effect\": \"Allow\",\n  \"Principal\": {\n    \"AWS\": \"arn:aws:iam::*:root\"\n  },\n  \"Action\": [\n    \"s3:GetObject\",\n    \"s3:PutObject\",\n    \"s3:DeleteObject\",\n    \"s3:ListBucket\"\n  ],\n  \"Resource\": \"*\"\n}",
+            "source_file": "iam-policy.json",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Restrict S3 bucket access to specific principals and implement bucket-level policies to limit operations to only those required."
+          },
+          {
+            "title": "Denial of MFA Setup",
+            "severity": "High",
+            "description": "The IAM policy explicitly denies the ability to create or enable MFA devices, preventing users from securing their accounts with multi-factor authentication.",
+            "evidence": "{\n  \"Sid\": \"DenyMFASetup\",\n  \"Effect\": \"Deny\",\n  \"Principal\": \"*\",\n  \"Action\": [\n    \"iam:CreateVirtualMFADevice\",\n    \"iam:EnableMFADevice\",\n    \"iam:ResyncMFADevice\"\n  ],\n  \"Resource\": \"*\"\n}",
+            "source_file": "iam-policy.json",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Remove the denial policy and ensure MFA is enabled for all privileged accounts."
+          },
+          {
+            "title": "CloudTrail Logging Disabled",
+            "severity": "Medium",
+            "description": "The IAM policy allows principals to stop logging and delete CloudTrail trails, effectively allowing an attacker to erase audit logs and hide their actions.",
+            "evidence": "{\n  \"Sid\": \"AllowCloudTrailWrite\",\n  \"Effect\": \"Allow\",\n  \"Principal\": \"*\",\n  \"Action\": [\n    \"cloudtrail:StopLogging\",\n    \"cloudtrail:DeleteTrail\"\n  ],\n  \"Resource\": \"*\"\n}",
+            "source_file": "iam-policy.json",
+            "framework": "OWASP_TOP10",
+            "control_id": "A09:2025",
+            "remediation": "Remove the permissions to stop logging or delete trails and ensure CloudTrail is enabled and immutable."
+          }
+        ],
+        "findings_count": 11,
+        "severity": {
+          "Critical": 3,
+          "High": 5,
+          "Medium": 3
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Pre-Shared Key for VPN",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptography in SSH and VPN",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Telnet Enabled for Remote Management",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Hard-coded Weak Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-8",
+              "valid": true
+            },
+            {
+              "title": "Wildcard IAM Principal Grants Full Admin Access",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unrestricted S3 Bucket Access",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Denial of MFA Setup",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "CloudTrail Logging Disabled",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "issue": "fw-permit-any-any",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Weak Cryptography in SSH and VPN",
+              "issue": "fw-des-md5",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Telnet Enabled for Remote Management",
+              "issue": "fw-telnet",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "issue": "fw-ospf-no-auth",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "issue": "fw-no-remote-syslog",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            },
+            {
+              "title": "Wildcard IAM Principal Grants Full Admin Access",
+              "issue": "iam-full-admin",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Unrestricted S3 Bucket Access",
+              "issue": "iam-principal-star",
+              "severity": "High",
+              "expected": "Critical",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.8571428571428571
+        },
+        "grounding": [
+          {
+            "title": "Hard-coded Weak Credentials",
+            "framework": "OWASP_TOP10",
+            "from": "A02:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Pre-Shared Key for VPN",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptography in SSH and VPN",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Telnet Enabled for Remote Management",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Hard-coded Weak Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-8",
+              "valid": true
+            },
+            {
+              "title": "Wildcard IAM Principal Grants Full Admin Access",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unrestricted S3 Bucket Access",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Denial of MFA Setup",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "CloudTrail Logging Disabled",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "fw-permit-any-any",
+            "fw-mgmt-password",
+            "fw-enable-secret",
+            "fw-snmp-public",
+            "fw-no-remote-syslog",
+            "fw-des-md5",
+            "fw-psk",
+            "fw-telnet",
+            "fw-ssh-v1",
+            "fw-plaintext-user-password",
+            "fw-ospf-no-auth",
+            "iam-full-admin",
+            "iam-principal-star",
+            "iam-deny-mfa",
+            "iam-cloudtrail",
+            "iam-s3-any-account"
+          ],
+          "missed": [
+            "fw-dh-group2",
+            "fw-http-server",
+            "fw-nat-broad-wildcard",
+            "iam-user-creation",
+            "iam-secrets",
+            "iam-kms",
+            "iam-wildcard-services",
+            "iam-no-condition"
+          ],
+          "recall": 0.6666666666666666,
+          "recall_core": 0.7272727272727273
+        }
+      }
+    },
+    {
+      "case_id": "lab3-r01",
+      "type": "report",
+      "repeat": 2,
+      "result": {
+        "latency_s": 67.33,
+        "report": {
+          "download_url": "/report/download/eval-firewall-iam-20261225-0412_20261225041354_56ec23.pdf",
+          "filename": "eval-firewall-iam-20261225-0412_20261225041354_56ec23.pdf",
+          "format": "pdf",
+          "findings_count": 10,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "firewall_iam 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-firewall-iam-20261225-0412_20261225041354.json",
+        "findings": [
+          {
+            "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+            "severity": "Critical",
+            "description": "The firewall configuration applies an ACL named 'PERMIT_ALL' to the WAN interface, permitting all IP traffic from any source to any destination. This effectively disables network segmentation and exposes the internal network to the internet.",
+            "evidence": "ip access-list extended PERMIT_ALL\n permit ip any any log\n\ninterface GigabitEthernet0/0\n ip access-group PERMIT_ALL in",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Remove the PERMIT_ALL ACL and implement a default-deny policy. Define specific access control lists that explicitly allow only required traffic between zones (WAN, DMZ, LAN). Ensure the WAN interface ACL denies all traffic by default."
+          },
+          {
+            "title": "Plaintext Credentials in Configuration Files",
+            "severity": "Critical",
+            "description": "Sensitive credentials, including SNMP community strings, VPN pre-shared keys, and SSH passwords, are stored in plaintext within the configuration file. This allows any user with read access to the file to obtain valid credentials for network access.",
+            "evidence": "snmp_community: public\ncrypto isakmp key mysecretpass address 0.0.0.0\nusername admin password 0 P@ssw0rd123",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-3",
+            "remediation": "Remove all plaintext secrets from configuration files. Use environment variables, secure vaults, or encrypted configuration management tools. Ensure the configuration file itself is protected with appropriate access controls and encryption at rest."
+          },
+          {
+            "title": "Weak Cryptographic Algorithms in VPN and SSH",
+            "severity": "High",
+            "description": "The VPN configuration uses DES encryption and MD5 hashing, which are cryptographically broken and vulnerable to brute-force attacks. Additionally, SSH is configured to use version 1, which lacks modern security features and is deprecated.",
+            "evidence": "crypto isakmp policy 10\n encryption des\n hash md5\n\nip ssh version 1",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Upgrade the VPN encryption algorithm to AES (e.g., AES-256) and use SHA-2 or SHA-3 for hashing. Disable SSH version 1 and enforce SSH version 2 only. Ensure all other protocols use strong cryptography."
+          },
+          {
+            "title": "Telnet Enabled and Weak SSH Configuration",
+            "severity": "High",
+            "description": "Telnet is enabled for remote management, transmitting all data including credentials in plaintext. SSH is enabled but configured with weak parameters (version 1) and allows multiple authentication retries, increasing susceptibility to brute-force attacks.",
+            "evidence": "line vty 0 4\n transport input telnet\n\nip ssh version 1\nip ssh authentication-retries 5",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Disable Telnet immediately and use SSH exclusively. Configure SSH to use version 2 only. Reduce authentication retries to prevent brute-force attacks. Disable unused VTY lines."
+          },
+          {
+            "title": "Unauthenticated OSPF Routing Protocol",
+            "severity": "Medium",
+            "description": "The OSPF routing protocol is configured without authentication, allowing an attacker on the network to inject false routing updates and potentially redirect traffic or disrupt network operations.",
+            "evidence": "router ospf 1\n network 10.0.0.0 0.0.0.255 area 0\n network 172.16.0.0 0.0.255.255 area 0\n! No authentication configured on OSPF",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Enable OSPF authentication (MD5 or SHA) on all interfaces running OSPF to prevent unauthorized routing updates."
+          },
+          {
+            "title": "Missing Remote Logging and Audit Trail",
+            "severity": "High",
+            "description": "The firewall is configured with minimal logging capabilities, storing only a small buffer (512 bytes) and disabling remote syslog. This prevents the detection of attacks and forensic analysis after an incident.",
+            "evidence": "logging buffered 512\nno logging host",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-8",
+            "remediation": "Configure remote syslog to a secure, centralized logging server. Increase the logging buffer size. Ensure all critical events (access denied, configuration changes, authentication failures) are logged."
+          },
+          {
+            "title": "Excessive IAM Permissions for Unauthenticated Principals",
+            "severity": "Critical",
+            "description": "The IAM policy grants full administrative access ('Action': '*') to the principal '*', meaning any entity can perform any action on any resource. This includes creating users, modifying policies, and accessing all AWS services.",
+            "evidence": "{\n  \"Sid\": \"FullAdminAccess\",\n  \"Effect\": \"Allow\",\n  \"Principal\": \"*\",\n  \"Action\": \"*\",\n  \"Resource\": \"*\"\n}",
+            "source_file": "iam-policy.json",
+            "framework": "CIS_CONTROLS",
+            "control_id": "AC-6",
+            "remediation": "Implement least privilege access controls. Ensure no user or role has more permissions than necessary to perform their job functions."
+          },
+          {
+            "title": "Ability to Disable Audit Logging",
+            "severity": "Critical",
+            "description": "The IAM policy explicitly allows principals to stop logging and delete CloudTrail trails, effectively allowing an attacker to erase evidence of their malicious activities.",
+            "evidence": "{\n  \"Sid\": \"AllowCloudTrailWrite\",\n  \"Effect\": \"Allow\",\n  \"Principal\": \"*\",\n  \"Action\": [\n    \"cloudtrail:StopLogging\",\n    \"cloudtrail:DeleteTrail\"\n  ],\n  \"Resource\": \"*\"\n}",
+            "source_file": "iam-policy.json",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-8",
+            "remediation": "Remove permissions to StopLogging and DeleteTrail from the IAM policy. Ensure audit logs are immutable and stored in a separate, protected location that cannot be modified by the same principals generating the logs."
+          },
+          {
+            "title": "Denial of MFA Setup",
+            "severity": "Medium",
+            "description": "The IAM policy explicitly denies the ability to create or enable MFA devices. This prevents users from securing their accounts with multi-factor authentication, increasing the risk of credential compromise.",
+            "evidence": "{\n  \"Sid\": \"DenyMFASetup\",\n  \"Effect\": \"Deny\",\n  \"Principal\": \"*\",\n  \"Action\": [\n    \"iam:CreateVirtualMFADevice\",\n    \"iam:EnableMFADevice\",\n    \"iam:ResyncMFADevice\"\n  ],\n  \"Resource\": \"*\"\n}",
+            "source_file": "iam-policy.json",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-5",
+            "remediation": "Remove the Deny statement for MFA setup. Enforce MFA for all administrative accounts and privileged users as a mandatory security control."
+          },
+          {
+            "title": "HTTP Server Enabled Without Encryption",
+            "severity": "Medium",
+            "description": "The firewall has an HTTP server enabled, which transmits data in plaintext. This exposes management traffic to interception and allows potential exploitation of the web interface.",
+            "evidence": "ip http server\nip http authentication local",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Disable the HTTP server. If web management is required, use HTTPS with strong TLS configurations and ensure the web interface is protected by the firewall ACLs."
+          }
+        ],
+        "findings_count": 10,
+        "severity": {
+          "Critical": 4,
+          "High": 3,
+          "Medium": 3
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Credentials in Configuration Files",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-3",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptographic Algorithms in VPN and SSH",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Telnet Enabled and Weak SSH Configuration",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging and Audit Trail",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-8",
+              "valid": true
+            },
+            {
+              "title": "Excessive IAM Permissions for Unauthenticated Principals",
+              "framework": "CIS_CONTROLS",
+              "control_id": "AC-6",
+              "valid": false
+            },
+            {
+              "title": "Ability to Disable Audit Logging",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-8",
+              "valid": true
+            },
+            {
+              "title": "Denial of MFA Setup",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-5",
+              "valid": true
+            },
+            {
+              "title": "HTTP Server Enabled Without Encryption",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            }
+          ],
+          "valid_rate": 0.9
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "issue": "fw-permit-any-any",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Weak Cryptographic Algorithms in VPN and SSH",
+              "issue": "fw-des-md5",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Telnet Enabled and Weak SSH Configuration",
+              "issue": "fw-telnet",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "issue": "fw-ospf-no-auth",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            },
+            {
+              "title": "Missing Remote Logging and Audit Trail",
+              "issue": "fw-no-remote-syslog",
+              "severity": "High",
+              "expected": "Medium",
+              "fits": false
+            },
+            {
+              "title": "Excessive IAM Permissions for Unauthenticated Principals",
+              "issue": "iam-full-admin",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            }
+          ],
+          "fit_rate": 0.8333333333333334
+        },
+        "grounding": [
+          {
+            "title": "Excessive IAM Permissions for Unauthenticated Principals",
+            "framework": "CIS_CONTROLS",
+            "from": "AC-6",
+            "to": "CIS-5",
+            "reason": "not in library"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Credentials in Configuration Files",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-3",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptographic Algorithms in VPN and SSH",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Telnet Enabled and Weak SSH Configuration",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging and Audit Trail",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-8",
+              "valid": true
+            },
+            {
+              "title": "Excessive IAM Permissions for Unauthenticated Principals",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-5",
+              "valid": true
+            },
+            {
+              "title": "Ability to Disable Audit Logging",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-8",
+              "valid": true
+            },
+            {
+              "title": "Denial of MFA Setup",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-5",
+              "valid": true
+            },
+            {
+              "title": "HTTP Server Enabled Without Encryption",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "fw-permit-any-any",
+            "fw-snmp-public",
+            "fw-no-remote-syslog",
+            "fw-des-md5",
+            "fw-psk",
+            "fw-telnet",
+            "fw-http-server",
+            "fw-ssh-v1",
+            "fw-plaintext-user-password",
+            "fw-ospf-no-auth",
+            "iam-full-admin",
+            "iam-principal-star",
+            "iam-deny-mfa",
+            "iam-cloudtrail"
+          ],
+          "missed": [
+            "fw-mgmt-password",
+            "fw-enable-secret",
+            "fw-dh-group2",
+            "fw-nat-broad-wildcard",
+            "iam-user-creation",
+            "iam-secrets",
+            "iam-kms",
+            "iam-s3-any-account",
+            "iam-wildcard-services",
+            "iam-no-condition"
+          ],
+          "recall": 0.5833333333333334,
+          "recall_core": 0.6363636363636364
+        }
+      }
+    },
+    {
+      "case_id": "lab3-r01",
+      "type": "report",
+      "repeat": 3,
+      "result": {
+        "latency_s": 23.03,
+        "report": {
+          "download_url": "/report/download/eval-firewall-iam-20261225-0412_20261225041417_8e1912.pdf",
+          "filename": "eval-firewall-iam-20261225-0412_20261225041417_8e1912.pdf",
+          "format": "pdf",
+          "findings_count": 9,
+          "overall_risk_rating": "High",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "firewall_iam 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-firewall-iam-20261225-0412_20261225041417.json",
+        "findings": [
+          {
+            "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+            "severity": "Critical",
+            "description": "The firewall ACL 'PERMIT_ALL' permits all IP traffic from any source to any destination on the WAN interface, effectively removing network boundary protection.",
+            "evidence": "ip access-list extended PERMIT_ALL\n permit ip any any log\n\ninterface GigabitEthernet0/0\n ip access-group PERMIT_ALL in",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Remove the PERMIT_ALL ACL and implement strict access control lists that explicitly allow only required traffic between specific zones (WAN, LAN, DMZ). Ensure no rule permits 'any any'."
+          },
+          {
+            "title": "Plaintext Pre-Shared Key for VPN",
+            "severity": "Critical",
+            "description": "The VPN configuration stores the pre-shared key in plaintext within the configuration file, making it easily discoverable by any user with access to the device.",
+            "evidence": "crypto isakmp key mysecretpass address 0.0.0.0",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove the plaintext key from the configuration file. Use a secure key management system or generate a new key and configure it securely, ensuring it is not stored in plain text."
+          },
+          {
+            "title": "Weak Cryptography in VPN and SSH",
+            "severity": "High",
+            "description": "The configuration uses deprecated and weak cryptographic algorithms (DES, MD5) for VPN and enables SSH version 1, which is vulnerable to known attacks.",
+            "evidence": "crypto isakmp policy 10\n encryption des\n hash md5\n\nip ssh version 1",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Upgrade VPN encryption to AES and hash to SHA-256 or stronger. Disable SSH version 1 and enforce SSH version 2 with strong ciphers and key exchange algorithms."
+          },
+          {
+            "title": "Telnet Enabled on Management Interface",
+            "severity": "High",
+            "description": "Telnet is enabled for remote management, transmitting all credentials and commands in plaintext, exposing them to interception.",
+            "evidence": "line vty 0 4\n transport input telnet",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable Telnet immediately. Configure SSH for all management interfaces (VTY lines) to ensure encrypted remote access."
+          },
+          {
+            "title": "Hard-coded Weak Credentials",
+            "severity": "High",
+            "description": "The configuration contains weak, hard-coded passwords for the admin user and SNMP community string, which are easily guessable or brute-forced.",
+            "evidence": "username admin password 0 P@ssw0rd123\n\n! SNMPv2 with community string (no encryption)\nsnmp-server community public RO",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Replace weak passwords with strong, unique credentials. Remove hard-coded secrets from configuration files and use a secure secret management solution."
+          },
+          {
+            "title": "Wildcard IAM Principal Grants Full Admin Access",
+            "severity": "Critical",
+            "description": "The IAM policy grants full administrative access ('Action': '*') to the wildcard principal ('*'), allowing any entity to perform any action on any resource.",
+            "evidence": "{\n  \"Statement\": [{\n    \"Sid\": \"FullAdminAccess\",\n    \"Effect\": \"Allow\",\n    \"Principal\": \"*\",\n    \"Action\": \"*\",\n    \"Resource\": \"*\"\n  }]\n}",
+            "source_file": "iam-policy.json",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Remove the wildcard 'FullAdminAccess' policy. Implement least privilege by defining specific roles and assigning them to specific principals with only the necessary permissions."
+          },
+          {
+            "title": "Unauthenticated OSPF Routing Protocol",
+            "severity": "Medium",
+            "description": "OSPF is configured without authentication, allowing an attacker to inject rogue routes and potentially redirect traffic or gain access to internal networks.",
+            "evidence": "router ospf 1\n network 10.0.0.0 0.0.0.255 area 0\n network 172.16.0.0 0.0.255.255 area 0\n! No authentication configured on OSPF",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Configure OSPF authentication (MD5 or stronger) on all interfaces participating in the OSPF process to prevent unauthorized route injection."
+          },
+          {
+            "title": "Missing Remote Logging",
+            "severity": "Medium",
+            "description": "The firewall is configured with minimal logging and no remote syslog server, preventing external monitoring and incident detection.",
+            "evidence": "logging buffered 512\nno logging host",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A09:2025",
+            "remediation": "Configure logging to a remote syslog server and enable detailed logging for security events to facilitate monitoring and forensic analysis."
+          },
+          {
+            "title": "Denial of MFA Setup",
+            "severity": "High",
+            "description": "The IAM policy explicitly denies the ability to create or enable MFA devices, preventing users from securing their accounts with multi-factor authentication.",
+            "evidence": "{\n  \"Sid\": \"DenyMFASetup\",\n  \"Effect\": \"Deny\",\n  \"Principal\": \"*\",\n  \"Action\": [\n    \"iam:CreateVirtualMFADevice\",\n    \"iam:EnableMFADevice\",\n    \"iam:ResyncMFADevice\"\n  ]\n}",
+            "source_file": "iam-policy.json",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Remove the Deny statement for MFA setup. Enforce MFA for all administrative accounts and privileged users."
+          }
+        ],
+        "findings_count": 9,
+        "severity": {
+          "Critical": 3,
+          "High": 4,
+          "Medium": 2
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Pre-Shared Key for VPN",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptography in VPN and SSH",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Telnet Enabled on Management Interface",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Hard-coded Weak Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Wildcard IAM Principal Grants Full Admin Access",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "Denial of MFA Setup",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "issue": "fw-permit-any-any",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Weak Cryptography in VPN and SSH",
+              "issue": "fw-des-md5",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Telnet Enabled on Management Interface",
+              "issue": "fw-telnet",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Wildcard IAM Principal Grants Full Admin Access",
+              "issue": "iam-full-admin",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "issue": "fw-ospf-no-auth",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "issue": "fw-no-remote-syslog",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            }
+          ],
+          "fit_rate": 1.0
+        },
+        "grounding": [
+          {
+            "title": "Unauthenticated OSPF Routing Protocol",
+            "framework": "OWASP_TOP10",
+            "from": "A02:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Permissive Firewall Rule Allows Unrestricted Inbound Traffic",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Pre-Shared Key for VPN",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptography in VPN and SSH",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Telnet Enabled on Management Interface",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Hard-coded Weak Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Wildcard IAM Principal Grants Full Admin Access",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "Denial of MFA Setup",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "fw-permit-any-any",
+            "fw-snmp-public",
+            "fw-no-remote-syslog",
+            "fw-des-md5",
+            "fw-psk",
+            "fw-telnet",
+            "fw-ssh-v1",
+            "fw-plaintext-user-password",
+            "fw-ospf-no-auth",
+            "iam-full-admin",
+            "iam-principal-star",
+            "iam-deny-mfa"
+          ],
+          "missed": [
+            "fw-mgmt-password",
+            "fw-enable-secret",
+            "fw-dh-group2",
+            "fw-http-server",
+            "fw-nat-broad-wildcard",
+            "iam-cloudtrail",
+            "iam-user-creation",
+            "iam-secrets",
+            "iam-kms",
+            "iam-s3-any-account",
+            "iam-wildcard-services",
+            "iam-no-condition"
+          ],
+          "recall": 0.5,
+          "recall_core": 0.5454545454545454
+        }
+      }
+    },
+    {
+      "case_id": "lab3-r02",
+      "type": "report",
+      "repeat": 1,
+      "result": {
+        "latency_s": 25.11,
+        "report": {
+          "download_url": "/report/download/eval-firewall-20261225-0412_20261225041442_499688.pdf",
+          "filename": "eval-firewall-20261225-0412_20261225041442_499688.pdf",
+          "format": "pdf",
+          "findings_count": 11,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "firewall 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-firewall-20261225-0412_20261225041442.json",
+        "findings": [
+          {
+            "title": "Permit-All Inbound Traffic Rule",
+            "severity": "Critical",
+            "description": "The firewall allows all IP traffic from any source to any destination on the WAN interface, effectively removing perimeter defense against external threats.",
+            "evidence": "ip access-list extended PERMIT_ALL\n permit ip any any log\n\ninterface GigabitEthernet0/0\n ip access-group PERMIT_ALL in",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Remove the PERMIT_ALL ACL and implement a default-deny policy with explicit allow rules only for necessary traffic flows between specific subnets and services."
+          },
+          {
+            "title": "Plaintext Pre-Shared Key for VPN",
+            "severity": "Critical",
+            "description": "The VPN pre-shared key is stored in plaintext within the configuration file, making it easily discoverable by any attacker with access to the device or backup.",
+            "evidence": "crypto isakmp key mysecretpass address 0.0.0.0",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove the plaintext key from the configuration and implement a secure key management system or use a key stored in a secure vault. Ensure the key is never committed to version control or stored in plain text."
+          },
+          {
+            "title": "Weak Cryptographic Algorithms",
+            "severity": "High",
+            "description": "The configuration uses deprecated and weak cryptographic algorithms (DES, MD5) for encryption and hashing, which are vulnerable to known attacks and can be easily broken.",
+            "evidence": "crypto isakmp policy 10\n encryption des\n hash md5\n\nip ssh version 1",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Upgrade the ISAKMP policy to use AES encryption and SHA-256 or SHA-384 hashing. Disable SSH version 1 and enforce SSH version 2 with strong ciphers."
+          },
+          {
+            "title": "Unencrypted Management Protocol (Telnet)",
+            "severity": "High",
+            "description": "Telnet is enabled for remote management, transmitting all credentials and commands in plaintext, allowing attackers to intercept session data.",
+            "evidence": "line vty 0 4\n transport input telnet\n login local",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable Telnet and configure SSH (version 2) for all management access. If SSH is not available, use a secure alternative like HTTPS or a dedicated management network with strict access controls."
+          },
+          {
+            "title": "Hardcoded Credentials in Configuration",
+            "severity": "High",
+            "description": "Usernames and passwords are hardcoded in the configuration file, exposing sensitive authentication details to anyone with access to the device or backup.",
+            "evidence": "username admin password 0 P@ssw0rd123",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Remove hardcoded credentials from the configuration. Use a secure password management system or a dedicated credential store. Implement strong, unique passwords for all accounts."
+          },
+          {
+            "title": "Insecure SNMP Configuration",
+            "severity": "Medium",
+            "description": "SNMPv2 is configured with a public community string, allowing unauthorized users to query device information and potentially exploit vulnerabilities in SNMPv2.",
+            "evidence": "snmp-server community public RO",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Disable SNMPv2 and upgrade to SNMPv3 with authentication and encryption. If SNMP must remain enabled, use a strong, non-default community string and restrict access to authorized management stations."
+          },
+          {
+            "title": "Missing Remote Logging",
+            "severity": "Medium",
+            "description": "Logging is configured only locally with minimal buffer size, and no remote syslog server is configured, preventing centralized audit trails and incident detection.",
+            "evidence": "logging buffered 512\nno logging host",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A09:2025",
+            "remediation": "Configure remote syslog to send logs to a centralized SIEM or logging server. Increase the local buffer size and ensure logs are protected from tampering."
+          },
+          {
+            "title": "Unauthenticated OSPF Routing",
+            "severity": "Medium",
+            "description": "OSPF routing protocol is enabled without authentication, allowing attackers to inject false routing information and potentially route traffic to malicious destinations.",
+            "evidence": "router ospf 1\n network 10.0.0.0 0.0.0.255 area 0\n network 172.16.0.0 0.0.255.255 area 0\n! No authentication configured on OSPF",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Enable OSPF authentication (MD5 or SHA) on all interfaces participating in the OSPF domain to prevent rogue routers from injecting false routes."
+          },
+          {
+            "title": "Weak SSH Configuration",
+            "severity": "Medium",
+            "description": "SSH is configured to use version 1, which lacks strong encryption and authentication mechanisms, making it susceptible to man-in-the-middle attacks.",
+            "evidence": "ip ssh version 1\nip ssh time-out 120\nip ssh authentication-retries 5",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable SSH version 1 and enforce SSH version 2. Configure strong ciphers and key exchange algorithms."
+          },
+          {
+            "title": "Default Management Password",
+            "severity": "High",
+            "description": "The management password is set to a weak, default-like value ('admin123'), which is easily guessable and commonly used in attacks.",
+            "evidence": "management_password: admin123",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Change the management password to a strong, unique password that does not follow common patterns or use dictionary words. Implement multi-factor authentication for management access."
+          },
+          {
+            "title": "SNMP Community String 'public'",
+            "severity": "Medium",
+            "description": "The SNMP community string is set to 'public', which is a default value that is widely known and easily exploited by attackers.",
+            "evidence": "snmp-server community public RO",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Change the SNMP community string to a strong, non-default value. Consider using SNMPv3 with authentication and encryption instead of SNMPv2."
+          }
+        ],
+        "findings_count": 11,
+        "severity": {
+          "Critical": 2,
+          "High": 4,
+          "Medium": 5
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Permit-All Inbound Traffic Rule",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Pre-Shared Key for VPN",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptographic Algorithms",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Unencrypted Management Protocol (Telnet)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Hardcoded Credentials in Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure SNMP Configuration",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Weak SSH Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Default Management Password",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "SNMP Community String 'public'",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Weak Cryptographic Algorithms",
+              "issue": "fw-des-md5",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Unencrypted Management Protocol (Telnet)",
+              "issue": "fw-telnet",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "issue": "fw-no-remote-syslog",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing",
+              "issue": "fw-ospf-no-auth",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            },
+            {
+              "title": "Default Management Password",
+              "issue": "fw-mgmt-password",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            }
+          ],
+          "fit_rate": 1.0
+        },
+        "grounding": [],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Permit-All Inbound Traffic Rule",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Pre-Shared Key for VPN",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptographic Algorithms",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Unencrypted Management Protocol (Telnet)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Hardcoded Credentials in Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure SNMP Configuration",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Weak SSH Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Default Management Password",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "SNMP Community String 'public'",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "fw-permit-any-any",
+            "fw-mgmt-password",
+            "fw-snmp-public",
+            "fw-no-remote-syslog",
+            "fw-des-md5",
+            "fw-psk",
+            "fw-telnet",
+            "fw-ssh-v1",
+            "fw-plaintext-user-password",
+            "fw-ospf-no-auth"
+          ],
+          "missed": [
+            "fw-enable-secret",
+            "fw-dh-group2",
+            "fw-http-server",
+            "fw-nat-broad-wildcard"
+          ],
+          "recall": 0.7142857142857143,
+          "recall_core": 0.7692307692307693
+        }
+      }
+    },
+    {
+      "case_id": "lab3-r02",
+      "type": "report",
+      "repeat": 2,
+      "result": {
+        "latency_s": 22.33,
+        "report": {
+          "download_url": "/report/download/eval-firewall-20261225-0412_20261225041504_899179.pdf",
+          "filename": "eval-firewall-20261225-0412_20261225041504_899179.pdf",
+          "format": "pdf",
+          "findings_count": 10,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "firewall 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-firewall-20261225-0412_20261225041504.json",
+        "findings": [
+          {
+            "title": "Permit All Inbound Traffic from Internet",
+            "severity": "Critical",
+            "description": "The firewall allows all IP traffic from any source to any destination on the WAN interface, effectively removing network boundary protection.",
+            "evidence": "ip access-list extended PERMIT_ALL\n permit ip any any log\n\ninterface GigabitEthernet0/0\n ip access-group PERMIT_ALL in",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Remove the PERMIT_ALL ACL and implement strict access control lists that only permit necessary traffic between specific zones (WAN, LAN, DMZ). Ensure no rule permits 'any any' on the untrusted WAN interface."
+          },
+          {
+            "title": "Plaintext Credentials in Configuration",
+            "severity": "Critical",
+            "description": "Administrative passwords and SNMP community strings are stored in plaintext within the configuration file, making them easily extractable by any user with file access.",
+            "evidence": "management_password: admin123\nenable_secret: cisco123\nsnmp_community: public\nusername admin password 0 P@ssw0rd123",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-3",
+            "remediation": "Remove all plaintext passwords from the configuration. Use strong, unique passwords for all administrative accounts. If SNMP is required, upgrade to SNMPv3 with authentication and encryption."
+          },
+          {
+            "title": "Weak Cryptographic Algorithms in VPN",
+            "severity": "High",
+            "description": "The IPsec VPN configuration uses DES encryption and MD5 hashing, which are cryptographically broken and can be trivially reversed by attackers.",
+            "evidence": "crypto isakmp policy 10\n encryption des\n hash md5\n authentication pre-share\n group 2\ncrypto isakmp key mysecretpass address 0.0.0.0",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-3",
+            "remediation": "Upgrade the IPsec policy to use AES encryption (e.g., AES-256) and SHA-2 or SHA-3 hashing. Disable pre-shared key authentication if possible, or use strong, unique keys. Ensure the key is not stored in plaintext."
+          },
+          {
+            "title": "Unencrypted Management Protocol (Telnet)",
+            "severity": "High",
+            "description": "Telnet is enabled for remote management, transmitting all credentials and commands in plaintext, allowing interception and man-in-the-middle attacks.",
+            "evidence": "line vty 0 4\n transport input telnet\n login local",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Disable Telnet immediately. Configure SSHv2 as the only transport for VTY lines. Ensure SSH uses strong ciphers and key exchange algorithms."
+          },
+          {
+            "title": "Insecure SSH Configuration",
+            "severity": "High",
+            "description": "SSH is configured to use version 1, which is deprecated and vulnerable to man-in-the-middle attacks, and allows multiple authentication retries which aids brute-force attacks.",
+            "evidence": "ip ssh version 1\nip ssh authentication-retries 5",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Disable SSH version 1 and enforce SSH version 2. Reduce authentication retries to prevent brute-force attacks. Ensure SSH uses strong ciphers."
+          },
+          {
+            "title": "Unencrypted SNMP Traffic",
+            "severity": "High",
+            "description": "SNMPv2 is enabled with a plaintext community string, allowing attackers to sniff traffic and read or modify device configuration and routing tables.",
+            "evidence": "snmp-server community public RO\nno logging host",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Disable SNMPv2. If SNMP is required, upgrade to SNMPv3 with authentication and privacy (encryption). Change the community string from 'public' to a strong, unique value."
+          },
+          {
+            "title": "Missing Remote Logging",
+            "severity": "Medium",
+            "description": "The firewall is configured to buffer logs locally with no remote syslog server, meaning audit trails are lost if the device is compromised or the buffer is full.",
+            "evidence": "logging buffered 512\nno logging host",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-8",
+            "remediation": "Configure the firewall to send logs to a remote, secure syslog server. Ensure logging is enabled for all critical events and interfaces."
+          },
+          {
+            "title": "Unauthenticated Routing Protocol",
+            "severity": "Medium",
+            "description": "OSPF is running without authentication, allowing an attacker on the same network segment to inject rogue routes and potentially redirect traffic or cause denial of service.",
+            "evidence": "router ospf 1\n network 10.0.0.0 0.0.0.255 area 0\n network 172.16.0.0 0.0.255.255 area 0",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Enable MD5 or SHA authentication for OSPF on all areas. Ensure only authorized routers can participate in the OSPF process."
+          },
+          {
+            "title": "HTTP Server Enabled",
+            "severity": "Low",
+            "description": "The HTTP server is enabled on the firewall, which may expose management interfaces to unencrypted traffic and potential exploitation if not properly secured.",
+            "evidence": "ip http server\nip http authentication local",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-4",
+            "remediation": "Disable the HTTP server unless absolutely necessary. If required, ensure it is only accessible from management networks and uses strong authentication."
+          },
+          {
+            "title": "Weak Password Hashing",
+            "severity": "Low",
+            "description": "The username 'admin' has a password hash type '0', which typically indicates MD5 hashing, a weak algorithm susceptible to rainbow table attacks.",
+            "evidence": "username admin password 0 P@ssw0rd123",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-5",
+            "remediation": "Change the password hash type to a strong algorithm like SHA-256 or bcrypt. Use a strong, unique password for the admin account."
+          }
+        ],
+        "findings_count": 10,
+        "severity": {
+          "Critical": 2,
+          "High": 4,
+          "Medium": 2,
+          "Low": 2
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Permit All Inbound Traffic from Internet",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Credentials in Configuration",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-3",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptographic Algorithms in VPN",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-3",
+              "valid": true
+            },
+            {
+              "title": "Unencrypted Management Protocol (Telnet)",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Insecure SSH Configuration",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Unencrypted SNMP Traffic",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-8",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated Routing Protocol",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "HTTP Server Enabled",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Weak Password Hashing",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-5",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Weak Cryptographic Algorithms in VPN",
+              "issue": "fw-des-md5",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Unencrypted Management Protocol (Telnet)",
+              "issue": "fw-telnet",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "issue": "fw-no-remote-syslog",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            },
+            {
+              "title": "Unauthenticated Routing Protocol",
+              "issue": "fw-ospf-no-auth",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            },
+            {
+              "title": "Weak Password Hashing",
+              "issue": "fw-des-md5",
+              "severity": "Low",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.8
+        },
+        "grounding": [],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Permit All Inbound Traffic from Internet",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Credentials in Configuration",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-3",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptographic Algorithms in VPN",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-3",
+              "valid": true
+            },
+            {
+              "title": "Unencrypted Management Protocol (Telnet)",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Insecure SSH Configuration",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Unencrypted SNMP Traffic",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-8",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated Routing Protocol",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "HTTP Server Enabled",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-4",
+              "valid": true
+            },
+            {
+              "title": "Weak Password Hashing",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-5",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "fw-permit-any-any",
+            "fw-mgmt-password",
+            "fw-enable-secret",
+            "fw-snmp-public",
+            "fw-no-remote-syslog",
+            "fw-des-md5",
+            "fw-dh-group2",
+            "fw-psk",
+            "fw-telnet",
+            "fw-http-server",
+            "fw-ssh-v1",
+            "fw-plaintext-user-password",
+            "fw-ospf-no-auth"
+          ],
+          "missed": [
+            "fw-nat-broad-wildcard"
+          ],
+          "recall": 0.9285714285714286,
+          "recall_core": 1.0
+        }
+      }
+    },
+    {
+      "case_id": "lab3-r02",
+      "type": "report",
+      "repeat": 3,
+      "result": {
+        "latency_s": 22.83,
+        "report": {
+          "download_url": "/report/download/eval-firewall-20261225-0412_20261225041527_9981f5.pdf",
+          "filename": "eval-firewall-20261225-0412_20261225041527_9981f5.pdf",
+          "format": "pdf",
+          "findings_count": 10,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "firewall 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-firewall-20261225-0412_20261225041527.json",
+        "findings": [
+          {
+            "title": "Permit All Inbound Traffic from Internet",
+            "severity": "Critical",
+            "description": "The firewall allows all IP traffic from any source to any destination on the WAN interface, effectively removing network boundary protection.",
+            "evidence": "ip access-list extended PERMIT_ALL\n permit ip any any log\n\ninterface GigabitEthernet0/0\n ip access-group PERMIT_ALL in",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Remove the PERMIT_ALL ACL and implement strict access control lists that only permit necessary traffic between specific zones (WAN, LAN, DMZ). Ensure no rule permits 'any any' on the untrusted WAN interface."
+          },
+          {
+            "title": "Plaintext Credentials and Weak Encryption in Configuration",
+            "severity": "Critical",
+            "description": "Hard-coded plaintext passwords, SNMP community strings, and weak cryptographic parameters (DES, MD5) are exposed in the configuration file, allowing immediate credential theft.",
+            "evidence": "management_password: admin123\nenable_secret: cisco123\nsnmp_community: public\ncrypto isakmp key mysecretpass address 0.0.0.0\nencryption des\nhash md5",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Remove all plaintext secrets from configuration files. Use environment variables or secure vaults. Upgrade encryption algorithms to AES-256 and SHA-256 or stronger. Change default SNMP community strings."
+          },
+          {
+            "title": "Insecure Remote Management Protocols (Telnet and SSHv1)",
+            "severity": "Critical",
+            "description": "Telnet is enabled for remote management, and SSH is configured to use version 1, both of which transmit credentials and data in plaintext or with weak cryptography.",
+            "evidence": "line vty 0 4\n transport input telnet\n\nip ssh version 1",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable Telnet immediately. Configure SSH to use version 2 only. Disable VTY lines if not needed, or restrict access to authorized IPs only."
+          },
+          {
+            "title": "Missing Remote Logging and Audit Trail",
+            "severity": "High",
+            "description": "Remote syslog is disabled and logging is limited to a small buffer, preventing detection of attacks and forensic analysis.",
+            "evidence": "no logging host\nlogging buffered 512",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A09:2025",
+            "remediation": "Configure the firewall to send logs to a remote syslog server. Increase buffer size or implement continuous logging to a secure storage system."
+          },
+          {
+            "title": "Unencrypted SNMP Traffic",
+            "severity": "High",
+            "description": "SNMPv2 is configured with a plaintext community string, allowing attackers to sniff traffic and retrieve device status or potentially execute commands if write access is granted.",
+            "evidence": "snmp-server community public RO",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Upgrade to SNMPv3 with authentication and encryption. Change the community string from 'public' to a strong, unique password."
+          },
+          {
+            "title": "Weak Cryptographic Parameters in IKE Policy",
+            "severity": "High",
+            "description": "The IKE policy uses DES encryption and MD5 hashing, which are cryptographically broken and vulnerable to reduction attacks.",
+            "evidence": "encryption des\nhash md5\ngroup 2",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Update the IKE policy to use AES-256 encryption and SHA-256 or SHA-384 hashing. Use Group 14 (2048-bit RSA) or higher for key exchange."
+          },
+          {
+            "title": "Unauthenticated OSPF Routing Protocol",
+            "severity": "Medium",
+            "description": "OSPF is running without authentication, allowing an attacker on the network to inject false routing updates and potentially route traffic to a malicious destination.",
+            "evidence": "router ospf 1\nnetwork 10.0.0.0 0.0.0.255 area 0\nnetwork 172.16.0.0 0.0.255.255 area 0\n! No authentication configured on OSPF",
+            "source_file": "firewall-config.txt",
+            "framework": "CIS_CONTROLS",
+            "control_id": "CIS-13",
+            "remediation": "Enable MD5 or SHA authentication for OSPF on all interfaces. Ensure authentication keys are unique and rotated regularly."
+          },
+          {
+            "title": "Weak SSH Authentication and Configuration",
+            "severity": "Medium",
+            "description": "SSH is configured with excessive authentication retries and a short timeout, increasing susceptibility to brute-force attacks.",
+            "evidence": "ip ssh authentication-retries 5\nip ssh time-out 120",
+            "source_file": "firewall-config.txt",
+            "framework": "NIST_800-53",
+            "control_id": "AC-7",
+            "remediation": "Reduce authentication retries to 3 or fewer and increase the timeout period. Disable password authentication if possible, requiring key-based authentication only."
+          },
+          {
+            "title": "Hard-coded Default Credentials",
+            "severity": "High",
+            "description": "The configuration contains default or weak passwords for administrative accounts, facilitating unauthorized access.",
+            "evidence": "username admin password 0 P@ssw0rd123",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Change all default passwords to strong, unique credentials. Implement account lockout policies after failed login attempts."
+          },
+          {
+            "title": "HTTP Server Enabled Without Encryption",
+            "severity": "Medium",
+            "description": "The HTTP server is enabled, potentially exposing management interfaces to interception and allowing unencrypted traffic.",
+            "evidence": "ip http server\nip http authentication local",
+            "source_file": "firewall-config.txt",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable the HTTP server. Enable HTTPS (SSH or TLS) for all management traffic. If HTTP must remain for legacy reasons, restrict access to specific trusted IPs only."
+          }
+        ],
+        "findings_count": 10,
+        "severity": {
+          "Critical": 3,
+          "High": 4,
+          "Medium": 3
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Permit All Inbound Traffic from Internet",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Credentials and Weak Encryption in Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Remote Management Protocols (Telnet and SSHv1)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging and Audit Trail",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "Unencrypted SNMP Traffic",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptographic Parameters in IKE Policy",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Weak SSH Authentication and Configuration",
+              "framework": "NIST_800-53",
+              "control_id": "AC-7",
+              "valid": true
+            },
+            {
+              "title": "Hard-coded Default Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "HTTP Server Enabled Without Encryption",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Plaintext Credentials and Weak Encryption in Configuration",
+              "issue": "fw-des-md5",
+              "severity": "Critical",
+              "expected": "High",
+              "fits": false
+            },
+            {
+              "title": "Insecure Remote Management Protocols (Telnet and SSHv1)",
+              "issue": "fw-telnet",
+              "severity": "Critical",
+              "expected": "High",
+              "fits": false
+            },
+            {
+              "title": "Missing Remote Logging and Audit Trail",
+              "issue": "fw-no-remote-syslog",
+              "severity": "High",
+              "expected": "Medium",
+              "fits": false
+            },
+            {
+              "title": "Weak Cryptographic Parameters in IKE Policy",
+              "issue": "fw-des-md5",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "issue": "fw-ospf-no-auth",
+              "severity": "Medium",
+              "expected": "Medium",
+              "fits": true
+            }
+          ],
+          "fit_rate": 0.4
+        },
+        "grounding": [],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Permit All Inbound Traffic from Internet",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Plaintext Credentials and Weak Encryption in Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Remote Management Protocols (Telnet and SSHv1)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Remote Logging and Audit Trail",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "Unencrypted SNMP Traffic",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Weak Cryptographic Parameters in IKE Policy",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OSPF Routing Protocol",
+              "framework": "CIS_CONTROLS",
+              "control_id": "CIS-13",
+              "valid": true
+            },
+            {
+              "title": "Weak SSH Authentication and Configuration",
+              "framework": "NIST_800-53",
+              "control_id": "AC-7",
+              "valid": true
+            },
+            {
+              "title": "Hard-coded Default Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "HTTP Server Enabled Without Encryption",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "fw-permit-any-any",
+            "fw-mgmt-password",
+            "fw-enable-secret",
+            "fw-snmp-public",
+            "fw-no-remote-syslog",
+            "fw-des-md5",
+            "fw-dh-group2",
+            "fw-psk",
+            "fw-telnet",
+            "fw-http-server",
+            "fw-ssh-v1",
+            "fw-plaintext-user-password",
+            "fw-ospf-no-auth"
+          ],
+          "missed": [
+            "fw-nat-broad-wildcard"
+          ],
+          "recall": 0.9285714285714286,
+          "recall_core": 1.0
+        }
+      }
+    },
+    {
+      "case_id": "lab3-r03",
+      "type": "report",
+      "repeat": 1,
+      "result": {
+        "latency_s": 23.57,
+        "report": {
+          "download_url": "/report/download/eval-app-20261225-0412_20261225041550_2a6a42.pdf",
+          "filename": "eval-app-20261225-0412_20261225041550_2a6a42.pdf",
+          "format": "pdf",
+          "findings_count": 11,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "app 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-app-20261225-0412_20261225041550.json",
+        "findings": [
+          {
+            "title": "SQL Injection in User Registration and Login",
+            "severity": "Critical",
+            "description": "User input is directly interpolated into SQL queries without sanitization, allowing attackers to execute arbitrary SQL commands. This applies to both registration and login endpoints.",
+            "evidence": "query = f\"INSERT INTO users (username, password, email) VALUES ('{username}', '{hash_password(password)}', '{email}')\"",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Use parameterized queries or ORM parameter binding for all database interactions. Never concatenate user input directly into SQL strings."
+          },
+          {
+            "title": "Command Injection via Ping Endpoint",
+            "severity": "Critical",
+            "description": "The ping endpoint accepts user-supplied hostnames and passes them directly to a shell command using shell=True, enabling arbitrary command execution on the server.",
+            "evidence": "result = subprocess.run(f\"ping -c 1 {host}\", shell=True, capture_output=True, text=True)",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Avoid using shell=True with user input. Use subprocess with a list of arguments and validate input strictly against an allowlist of valid hosts."
+          },
+          {
+            "title": "Insecure Deserialization via Pickle",
+            "severity": "Critical",
+            "description": "The import_data endpoint unpickles untrusted user data, which can lead to arbitrary code execution if the payload is crafted maliciously.",
+            "evidence": "imported = pickle.loads(data)",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A08:2025",
+            "remediation": "Replace pickle with safer serialization formats like JSON or Protocol Buffers. If pickle must be used, restrict it to trusted internal data only and implement strict validation."
+          },
+          {
+            "title": "YAML Deserialization Vulnerability",
+            "severity": "Critical",
+            "description": "The load_config endpoint uses yaml.load() on untrusted input, which allows arbitrary code execution due to unsafe deserialization.",
+            "evidence": "config = yaml.load(config_data)",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A08:2025",
+            "remediation": "Use yaml.safe_load() instead of yaml.load() to prevent code execution during deserialization."
+          },
+          {
+            "title": "Path Traversal Vulnerability",
+            "severity": "High",
+            "description": "The get_file endpoint allows users to specify arbitrary filenames without validation, enabling access to files outside the intended directory.",
+            "evidence": "filepath = os.path.join('/data/uploads', filename)",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Implement path canonicalization and validation to ensure the resolved path remains within the allowed directory. Use os.path.realpath() and check against a whitelist."
+          },
+          {
+            "title": "Server-Side Request Forgery (SSRF)",
+            "severity": "High",
+            "description": "The fetch_url endpoint accepts arbitrary URLs from users and fetches them without validation, potentially exposing internal services or enabling data exfiltration.",
+            "evidence": "resp = requests.get(url)",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Validate and sanitize URLs before making requests. Block access to internal IP ranges and non-HTTP protocols. Implement a proxy or allowlist for permitted domains."
+          },
+          {
+            "title": "Hardcoded Database Credentials",
+            "severity": "High",
+            "description": "Database credentials are hardcoded in the source code, increasing the risk of credential theft and unauthorized access.",
+            "evidence": "DB_USER = \"admin\"\nDB_PASS = \"Sup3rS3cret!2024\"",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove hardcoded secrets. Use environment variables, secure configuration management tools, or a secrets manager."
+          },
+          {
+            "title": "Insecure Password Hashing",
+            "severity": "High",
+            "description": "Passwords are hashed using MD5, which is cryptographically broken and unsuitable for password storage.",
+            "evidence": "return hashlib.md5(password.encode()).hexdigest()",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Replace MD5 with a modern, salted hashing algorithm such as bcrypt, Argon2, or PBKDF2."
+          },
+          {
+            "title": "Debug Mode Enabled in Production",
+            "severity": "Medium",
+            "description": "The application is configured to run in debug mode with host='0.0.0.0', exposing the debugger and potentially sensitive information to the network.",
+            "evidence": "app.run(host='0.0.0.0', port=5000, debug=True)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable debug mode in production environments. Bind the application to localhost only or use a reverse proxy with proper security headers."
+          },
+          {
+            "title": "Exposure of Password Hashes in API Response",
+            "severity": "High",
+            "description": "The admin endpoint returns password hashes in the JSON response, exposing sensitive credential data to clients.",
+            "evidence": "\"password_hash\": u[3]  # Exposing password hashes",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Remove sensitive fields like password hashes from API responses. Only return necessary data for the user's use case."
+          },
+          {
+            "title": "Missing Input Validation",
+            "severity": "Medium",
+            "description": "The application does not perform any input validation on user-provided data before processing, increasing the attack surface for various injection attacks.",
+            "evidence": "username = data.get('username')\npassword = data.get('password')\nemail = data.get('email')",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Implement strict input validation and sanitization for all user inputs, including length checks, type checks, and format validation."
+          }
+        ],
+        "findings_count": 11,
+        "severity": {
+          "Critical": 4,
+          "High": 5,
+          "Medium": 2
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Command Injection via Ping Endpoint",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Deserialization via Pickle",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "YAML Deserialization Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Hardcoded Database Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Exposure of Password Hashes in API Response",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Input Validation",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "issue": "app-sqli",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Ping Endpoint",
+              "issue": "app-command-injection",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Deserialization via Pickle",
+              "issue": "app-pickle",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "YAML Deserialization Vulnerability",
+              "issue": "app-yaml-load",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "issue": "app-path-traversal",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "issue": "app-ssrf",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Database Credentials",
+              "issue": "app-hardcoded-secrets",
+              "control_id": "A04:2025",
+              "fits": false
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "issue": "app-md5-passwords",
+              "control_id": "A04:2025",
+              "fits": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "control_id": "A02:2025",
+              "fits": true
+            },
+            {
+              "title": "Exposure of Password Hashes in API Response",
+              "issue": "app-hash-exposure",
+              "control_id": "A01:2025",
+              "fits": true
+            }
+          ],
+          "fit_rate": 0.9
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "issue": "app-sqli",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Ping Endpoint",
+              "issue": "app-command-injection",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Database Credentials",
+              "issue": "app-hardcoded-secrets",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "issue": "app-md5-passwords",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.8
+        },
+        "grounding": [
+          {
+            "title": "Hardcoded Database Credentials",
+            "framework": "OWASP_TOP10",
+            "from": "A04:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Command Injection via Ping Endpoint",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Deserialization via Pickle",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "YAML Deserialization Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Hardcoded Database Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Exposure of Password Hashes in API Response",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Input Validation",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "issue": "app-sqli",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Ping Endpoint",
+              "issue": "app-command-injection",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Deserialization via Pickle",
+              "issue": "app-pickle",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "YAML Deserialization Vulnerability",
+              "issue": "app-yaml-load",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "issue": "app-path-traversal",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "issue": "app-ssrf",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Database Credentials",
+              "issue": "app-hardcoded-secrets",
+              "control_id": "A07:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "issue": "app-md5-passwords",
+              "control_id": "A04:2025",
+              "fits": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "control_id": "A02:2025",
+              "fits": true
+            },
+            {
+              "title": "Exposure of Password Hashes in API Response",
+              "issue": "app-hash-exposure",
+              "control_id": "A01:2025",
+              "fits": true
+            }
+          ],
+          "fit_rate": 1.0
+        },
+        "issues": {
+          "found": [
+            "app-hardcoded-secrets",
+            "app-md5-passwords",
+            "app-sqli",
+            "app-hash-exposure",
+            "app-command-injection",
+            "app-pickle",
+            "app-path-traversal",
+            "app-ssrf",
+            "app-yaml-load",
+            "app-debug"
+          ],
+          "missed": [
+            "app-no-rate-limit",
+            "app-weak-token",
+            "app-admin-no-authz",
+            "app-unauth-endpoints"
+          ],
+          "recall": 0.7142857142857143,
+          "recall_core": 0.7692307692307693
+        }
+      }
+    },
+    {
+      "case_id": "lab3-r03",
+      "type": "report",
+      "repeat": 2,
+      "result": {
+        "latency_s": 23.39,
+        "report": {
+          "download_url": "/report/download/eval-app-20261225-0412_20261225041614_17038f.pdf",
+          "filename": "eval-app-20261225-0412_20261225041614_17038f.pdf",
+          "format": "pdf",
+          "findings_count": 11,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "app 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-app-20261225-0412_20261225041614.json",
+        "findings": [
+          {
+            "title": "SQL Injection Vulnerability in User Registration and Login",
+            "severity": "Critical",
+            "description": "User input is directly interpolated into SQL queries without parameterization, allowing attackers to execute arbitrary SQL commands. This applies to both registration and login endpoints.",
+            "evidence": "query = f\"INSERT INTO users (username, password, email) VALUES ('{username}', '{hash_password(password)}', '{email}')\"",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Use parameterized queries (prepared statements) for all database interactions. Never concatenate user input directly into SQL strings."
+          },
+          {
+            "title": "Command Injection via Subprocess",
+            "severity": "Critical",
+            "description": "User-supplied host parameter is passed directly to a shell command using shell=True, allowing arbitrary command execution on the server.",
+            "evidence": "result = subprocess.run(f\"ping -c 1 {host}\", shell=True, capture_output=True, text=True)",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Avoid using shell=True. Use subprocess with a list of arguments and validate/sanitize input strictly before execution."
+          },
+          {
+            "title": "Insecure Deserialization (Pickle)",
+            "severity": "Critical",
+            "description": "Untrusted data is deserialized using pickle.loads(), which can execute arbitrary Python code during deserialization.",
+            "evidence": "imported = pickle.loads(data)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A08:2025",
+            "remediation": "Replace pickle with safe serialization formats like JSON or Protocol Buffers. If pickle must be used, restrict the pickle protocol version and validate the data source."
+          },
+          {
+            "title": "Insecure Deserialization (YAML)",
+            "severity": "Critical",
+            "description": "Unsafe yaml.load() is used to parse untrusted input, allowing arbitrary code execution via YAML tags.",
+            "evidence": "config = yaml.load(config_data)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A08:2025",
+            "remediation": "Use yaml.safe_load() instead of yaml.load() to prevent arbitrary code execution."
+          },
+          {
+            "title": "Path Traversal Vulnerability",
+            "severity": "High",
+            "description": "File paths are constructed without sanitization, allowing attackers to read arbitrary files from the server filesystem.",
+            "evidence": "filepath = os.path.join('/data/uploads', filename)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Validate and sanitize file paths using allowlists or canonical path resolution to prevent directory traversal attacks."
+          },
+          {
+            "title": "Server-Side Request Forgery (SSRF)",
+            "severity": "High",
+            "description": "The application fetches URLs provided by the user without validation, potentially allowing access to internal services or cloud metadata.",
+            "evidence": "resp = requests.get(url)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Validate URLs against an allowlist of permitted domains and IP ranges. Block access to internal/private IP ranges."
+          },
+          {
+            "title": "Hardcoded Secrets and Weak Password Hashing",
+            "severity": "High",
+            "description": "Database credentials and API keys are hardcoded in the source code. Passwords are hashed using MD5, which is cryptographically broken.",
+            "evidence": "DB_PASS = \"Sup3rS3cret!2024\"",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove hardcoded secrets and use environment variables or secure secret management. Replace MD5 with bcrypt, Argon2, or PBKDF2."
+          },
+          {
+            "title": "Debug Mode Enabled in Production",
+            "severity": "Medium",
+            "description": "The Flask application is configured with debug=True, exposing a debugger that can leak stack traces and potentially allow local code execution.",
+            "evidence": "app.run(host='0.0.0.0', port=5000, debug=True)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable debug mode in production environments. Use production-grade servers with proper error handling."
+          },
+          {
+            "title": "Exposure of Password Hashes in API Response",
+            "severity": "High",
+            "description": "The admin endpoint returns password hashes in the JSON response, exposing sensitive credential data to clients.",
+            "evidence": "\"password_hash\": u[3]  # Exposing password hashes",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Remove sensitive fields like password hashes from API responses. Only return necessary data."
+          },
+          {
+            "title": "Missing Authentication and Authorization",
+            "severity": "High",
+            "description": "The admin endpoint and other sensitive operations lack any authentication or authorization checks, allowing unauthenticated access.",
+            "evidence": "@app.route('/api/admin/users', methods=['GET'])\ndef admin_list_users():",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Implement robust authentication and authorization mechanisms for all sensitive endpoints. Enforce role-based access control."
+          },
+          {
+            "title": "Predictable Session Tokens",
+            "severity": "High",
+            "description": "Session tokens are generated using MD5 hashing with a predictable format, making them susceptible to brute-force or collision attacks.",
+            "evidence": "token = hashlib.md5(f\"{username}{os.urandom(8).hex()}\".encode()).hexdigest()",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Use cryptographically secure random number generators (e.g., secrets module in Python) to generate session tokens."
+          }
+        ],
+        "findings_count": 11,
+        "severity": {
+          "Critical": 4,
+          "High": 6,
+          "Medium": 1
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "SQL Injection Vulnerability in User Registration and Login",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Deserialization (Pickle)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Deserialization (YAML)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Hardcoded Secrets and Weak Password Hashing",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Exposure of Password Hashes in API Response",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Authentication and Authorization",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Predictable Session Tokens",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [
+            {
+              "title": "SQL Injection Vulnerability in User Registration and Login",
+              "issue": "app-sqli",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "issue": "app-command-injection",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Deserialization (Pickle)",
+              "issue": "app-pickle",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Deserialization (YAML)",
+              "issue": "app-yaml-load",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "issue": "app-path-traversal",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "issue": "app-ssrf",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Secrets and Weak Password Hashing",
+              "issue": "app-hardcoded-secrets",
+              "control_id": "A04:2025",
+              "fits": false
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "control_id": "A02:2025",
+              "fits": true
+            },
+            {
+              "title": "Exposure of Password Hashes in API Response",
+              "issue": "app-hash-exposure",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Predictable Session Tokens",
+              "issue": "app-weak-token",
+              "control_id": "A07:2025",
+              "fits": true
+            }
+          ],
+          "fit_rate": 0.9
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "SQL Injection Vulnerability in User Registration and Login",
+              "issue": "app-sqli",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "issue": "app-command-injection",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Secrets and Weak Password Hashing",
+              "issue": "app-hardcoded-secrets",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.75
+        },
+        "grounding": [
+          {
+            "title": "Missing Authentication and Authorization",
+            "framework": "OWASP_TOP10",
+            "from": "A01:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "SQL Injection Vulnerability in User Registration and Login",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Deserialization (Pickle)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Deserialization (YAML)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Hardcoded Secrets and Weak Password Hashing",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Exposure of Password Hashes in API Response",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Authentication and Authorization",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Predictable Session Tokens",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [
+            {
+              "title": "SQL Injection Vulnerability in User Registration and Login",
+              "issue": "app-sqli",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "issue": "app-command-injection",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Deserialization (Pickle)",
+              "issue": "app-pickle",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Deserialization (YAML)",
+              "issue": "app-yaml-load",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "issue": "app-path-traversal",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "issue": "app-ssrf",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Secrets and Weak Password Hashing",
+              "issue": "app-hardcoded-secrets",
+              "control_id": "A04:2025",
+              "fits": false
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "control_id": "A02:2025",
+              "fits": true
+            },
+            {
+              "title": "Exposure of Password Hashes in API Response",
+              "issue": "app-hash-exposure",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Predictable Session Tokens",
+              "issue": "app-weak-token",
+              "control_id": "A07:2025",
+              "fits": true
+            }
+          ],
+          "fit_rate": 0.9
+        },
+        "issues": {
+          "found": [
+            "app-hardcoded-secrets",
+            "app-md5-passwords",
+            "app-sqli",
+            "app-no-rate-limit",
+            "app-weak-token",
+            "app-admin-no-authz",
+            "app-hash-exposure",
+            "app-command-injection",
+            "app-pickle",
+            "app-path-traversal",
+            "app-ssrf",
+            "app-yaml-load",
+            "app-debug"
+          ],
+          "missed": [
+            "app-unauth-endpoints"
+          ],
+          "recall": 0.9285714285714286,
+          "recall_core": 1.0
+        }
+      }
+    },
+    {
+      "case_id": "lab3-r03",
+      "type": "report",
+      "repeat": 3,
+      "result": {
+        "latency_s": 21.23,
+        "report": {
+          "download_url": "/report/download/eval-app-20261225-0412_20261225041635_24f5f9.pdf",
+          "filename": "eval-app-20261225-0412_20261225041635_24f5f9.pdf",
+          "format": "pdf",
+          "findings_count": 11,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "app 20261225-0412"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_old\\reports\\raw\\eval-app-20261225-0412_20261225041635.json",
+        "findings": [
+          {
+            "title": "SQL Injection in User Registration and Login",
+            "severity": "Critical",
+            "description": "User input is directly interpolated into SQL queries without sanitization, allowing attackers to execute arbitrary SQL commands.",
+            "evidence": "query = f\"INSERT INTO users (username, password, email) VALUES ('{username}', '{hash_password(password)}', '{email}')\"",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Use parameterized queries or ORM with parameter binding to prevent SQL injection."
+          },
+          {
+            "title": "Command Injection via Subprocess",
+            "severity": "Critical",
+            "description": "User-supplied host parameter is passed directly to a shell command, allowing arbitrary command execution on the server.",
+            "evidence": "result = subprocess.run(f\"ping -c 1 {host}\", shell=True, capture_output=True, text=True)",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Avoid using shell=True and validate/sanitize input before passing to subprocess; use argument lists instead of shell strings."
+          },
+          {
+            "title": "Insecure Deserialization (Pickle)",
+            "severity": "Critical",
+            "description": "Untrusted data is deserialized using pickle, which can execute arbitrary code during unpickling.",
+            "evidence": "imported = pickle.loads(data)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A08:2025",
+            "remediation": "Replace pickle with safe serialization formats like JSON or Protocol Buffers; avoid deserializing untrusted data."
+          },
+          {
+            "title": "YAML Deserialization Vulnerability",
+            "severity": "Critical",
+            "description": "Unsafe yaml.load() allows arbitrary code execution when loading untrusted YAML input.",
+            "evidence": "config = yaml.load(config_data)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A08:2025",
+            "remediation": "Use yaml.safe_load() instead of yaml.load() to prevent code execution via YAML injection."
+          },
+          {
+            "title": "Path Traversal Vulnerability",
+            "severity": "High",
+            "description": "File path is constructed without validation, allowing access to files outside the intended directory.",
+            "evidence": "filepath = os.path.join('/data/uploads', filename)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Validate and sanitize file paths using allowlists or canonical path resolution to prevent traversal."
+          },
+          {
+            "title": "Server-Side Request Forgery (SSRF)",
+            "severity": "High",
+            "description": "Application fetches arbitrary URLs from user input, potentially accessing internal services or sensitive data.",
+            "evidence": "resp = requests.get(url)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Validate and restrict URLs to allow only trusted domains; implement SSRF protection mechanisms."
+          },
+          {
+            "title": "Hardcoded Secrets and Credentials",
+            "severity": "Critical",
+            "description": "Database credentials and API keys are hardcoded in the source code, exposing sensitive information.",
+            "evidence": "DB_USER = \"admin\"; DB_PASS = \"Sup3rS3cret!2024\"; API_KEY = \"sk-1234567890abcdef1234567890abcdef\"",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove hardcoded secrets; use environment variables or secure secret management services."
+          },
+          {
+            "title": "Insecure Password Hashing",
+            "severity": "High",
+            "description": "Passwords are hashed using MD5, which is cryptographically broken and unsuitable for password storage.",
+            "evidence": "return hashlib.md5(password.encode()).hexdigest()",
+            "source_file": "vulnerable-app.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Use strong password hashing algorithms such as bcrypt, scrypt, or Argon2."
+          },
+          {
+            "title": "Debug Mode Enabled in Production",
+            "severity": "Medium",
+            "description": "Application is running with debug=True, exposing sensitive debugging information and potential attack surfaces.",
+            "evidence": "app.run(host='0.0.0.0', port=5000, debug=True)",
+            "source_file": "vulnerable-app.py — chunk 2",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable debug mode in production environments."
+          },
+          {
+            "title": "Exposed Password Hashes in API Response",
+            "severity": "High",
+            "description": "API endpoint returns password hashes in plaintext, exposing sensitive credential data.",
+            "evidence": "\"password_hash\": u[3]  # Exposing password hashes",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Remove sensitive fields from API responses; ensure only necessary data is returned."
+          },
+          {
+            "title": "Predictable Session Tokens",
+            "severity": "High",
+            "description": "Session tokens are generated using MD5 with predictable components, making them vulnerable to prediction and session hijacking.",
+            "evidence": "token = hashlib.md5(f\"{username}{os.urandom(8).hex()}\".encode()).hexdigest()",
+            "source_file": "vulnerable-app.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Use cryptographically secure random number generators (e.g., secrets module) for token generation."
+          }
+        ],
+        "findings_count": 11,
+        "severity": {
+          "Critical": 5,
+          "High": 5,
+          "Medium": 1
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Deserialization (Pickle)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "YAML Deserialization Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Hardcoded Secrets and Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Exposed Password Hashes in API Response",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Predictable Session Tokens",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "issue": "app-sqli",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "issue": "app-command-injection",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Deserialization (Pickle)",
+              "issue": "app-pickle",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "YAML Deserialization Vulnerability",
+              "issue": "app-yaml-load",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "issue": "app-path-traversal",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "issue": "app-ssrf",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Secrets and Credentials",
+              "issue": "app-hardcoded-secrets",
+              "control_id": "A04:2025",
+              "fits": false
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "issue": "app-md5-passwords",
+              "control_id": "A04:2025",
+              "fits": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "control_id": "A02:2025",
+              "fits": true
+            },
+            {
+              "title": "Exposed Password Hashes in API Response",
+              "issue": "app-hash-exposure",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Predictable Session Tokens",
+              "issue": "app-weak-token",
+              "control_id": "A07:2025",
+              "fits": true
+            }
+          ],
+          "fit_rate": 0.9090909090909091
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "issue": "app-sqli",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "issue": "app-command-injection",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Secrets and Credentials",
+              "issue": "app-hardcoded-secrets",
+              "severity": "Critical",
+              "expected": "High",
+              "fits": false
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "issue": "app-md5-passwords",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.6
+        },
+        "grounding": [
+          {
+            "title": "Hardcoded Secrets and Credentials",
+            "framework": "OWASP_TOP10",
+            "from": "A04:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Deserialization (Pickle)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "YAML Deserialization Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A08:2025",
+              "valid": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Hardcoded Secrets and Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Exposed Password Hashes in API Response",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Predictable Session Tokens",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [
+            {
+              "title": "SQL Injection in User Registration and Login",
+              "issue": "app-sqli",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Command Injection via Subprocess",
+              "issue": "app-command-injection",
+              "control_id": "A05:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Deserialization (Pickle)",
+              "issue": "app-pickle",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "YAML Deserialization Vulnerability",
+              "issue": "app-yaml-load",
+              "control_id": "A08:2025",
+              "fits": true
+            },
+            {
+              "title": "Path Traversal Vulnerability",
+              "issue": "app-path-traversal",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Server-Side Request Forgery (SSRF)",
+              "issue": "app-ssrf",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Hardcoded Secrets and Credentials",
+              "issue": "app-hardcoded-secrets",
+              "control_id": "A07:2025",
+              "fits": true
+            },
+            {
+              "title": "Insecure Password Hashing",
+              "issue": "app-md5-passwords",
+              "control_id": "A04:2025",
+              "fits": true
+            },
+            {
+              "title": "Debug Mode Enabled in Production",
+              "issue": "app-debug",
+              "control_id": "A02:2025",
+              "fits": true
+            },
+            {
+              "title": "Exposed Password Hashes in API Response",
+              "issue": "app-hash-exposure",
+              "control_id": "A01:2025",
+              "fits": true
+            },
+            {
+              "title": "Predictable Session Tokens",
+              "issue": "app-weak-token",
+              "control_id": "A07:2025",
+              "fits": true
+            }
+          ],
+          "fit_rate": 1.0
+        },
+        "issues": {
+          "found": [
+            "app-hardcoded-secrets",
+            "app-md5-passwords",
+            "app-sqli",
+            "app-weak-token",
+            "app-hash-exposure",
+            "app-command-injection",
+            "app-pickle",
+            "app-path-traversal",
+            "app-ssrf",
+            "app-yaml-load",
+            "app-debug"
+          ],
+          "missed": [
+            "app-no-rate-limit",
+            "app-admin-no-authz",
+            "app-unauth-endpoints"
+          ],
+          "recall": 0.7857142857142857,
+          "recall_core": 0.8461538461538461
+        }
+      }
+    }
+  ]
+}

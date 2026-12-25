@@ -1,0 +1,1468 @@
+{
+  "meta": {
+    "label": "sev-fin-after",
+    "run_id": "20261225-0417",
+    "started_utc": "2026-12-25T04:17:21+00:00",
+    "model": "Qwen3.5-4B-Q4_K_M.gguf",
+    "rag_level": "standard",
+    "dataset": "fintech_v1 (cb7070496f43)",
+    "repeats": 3,
+    "git_commit": "9222e1d (dirty)",
+    "hardware": {
+      "vram_gb": 15.9,
+      "ram_gb": 63.3,
+      "backend_wheel": "cuda"
+    },
+    "warmup_s": 0.7,
+    "finished_utc": "2026-12-25T04:19:35+00:00"
+  },
+  "results": [
+    {
+      "case_id": "fin-r01",
+      "type": "report",
+      "repeat": 1,
+      "result": {
+        "latency_s": 20.14,
+        "report": {
+          "download_url": "/report/download/eval-fin-edge-20261225-0417_20261225041743_151ae2.pdf",
+          "filename": "eval-fin-edge-20261225-0417_20261225041743_151ae2.pdf",
+          "format": "pdf",
+          "findings_count": 8,
+          "overall_risk_rating": "High",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "fin_edge 20261225-0417"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_new\\reports\\raw\\eval-fin-edge-20261225-0417_20261225041743.json",
+        "findings": [
+          {
+            "title": "Unauthenticated Debug Endpoint Exposes Credentials",
+            "severity": "Critical",
+            "description": "The `/internal/debug/config` endpoint returns running configuration including database and payment processor credentials without any authentication requirement, allowing any client to retrieve sensitive secrets.",
+            "evidence": "From payments-api-openapi.yaml — chunk 2: '/internal/debug/config: get: summary: Returns the running configuration, including database and payment processor credentials. security: []'",
+            "source_file": "payments-api-openapi.yaml",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Remove the `/internal/debug/config` endpoint or enforce strict authentication and authorization (e.g., admin-only role) with audit logging before allowing access to sensitive configuration data."
+          },
+          {
+            "title": "Missing Authentication on Refund Operations",
+            "severity": "High",
+            "description": "The `/admin/refunds` endpoint allows issuing refunds to any account without authentication, enabling unauthorized financial transactions.",
+            "evidence": "From payments-api-openapi.yaml — chunk 2: '/admin/refunds: post: summary: Issue a refund to any account. Used by the support dashboard. security: []'",
+            "source_file": "payments-api-openapi.yaml",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Implement mandatory authentication and authorization checks for the refund endpoint, ensuring only verified support staff with appropriate roles can execute refunds."
+          },
+          {
+            "title": "Insecure API Gateway Configuration",
+            "severity": "High",
+            "description": "The API gateway listens on HTTP (port 80) without HTTPS redirect, exposes server tokens, disables client body size limits, and has overly permissive CORS headers.",
+            "evidence": "From api-gateway.conf — chunk 0: 'listen 80;', 'server_tokens on;', 'client_max_body_size 0;', 'add_header Access-Control-Allow-Origin \"*\" always;', 'add_header Access-Control-Allow-Credentials \"true\" always;' and 'return 301 https://$host$request_uri; is commented out'",
+            "source_file": "api-gateway.conf",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Enforce HTTPS redirect, disable server tokens, set appropriate client body size limits, and restrict CORS headers to specific origins and remove the credentials flag."
+          },
+          {
+            "title": "Weak SSL/TLS Configuration",
+            "severity": "Medium",
+            "description": "The gateway accepts deprecated TLS protocols (TLSv1 and TLSv1.1) which are vulnerable to known attacks and should be disabled.",
+            "evidence": "From api-gateway.conf — chunk 0: 'ssl_protocols TLSv1 TLSv1.1 TLSv1.2;' and 'ssl_ciphers ALL:!aNULL;' (which allows weak ciphers)",
+            "source_file": "api-gateway.conf",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Disable TLSv1 and TLSv1.1, and configure strong cipher suites only (e.g., TLSv1.2 or TLSv1.3 with ECDHE and AES-GCM ciphers)."
+          },
+          {
+            "title": "Missing Rate Limiting",
+            "severity": "Medium",
+            "description": "No rate limiting is configured on the API gateway, leaving the service vulnerable to DoS and abuse attacks.",
+            "evidence": "From api-gateway.conf — chunk 0: '# no rate limiting: partners complained about 429s'",
+            "source_file": "api-gateway.conf",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Implement rate limiting rules to prevent abuse and denial-of-service attacks."
+          },
+          {
+            "title": "Unauthenticated OTP Verification",
+            "severity": "Medium",
+            "description": "The OTP verification endpoint lacks any security constraints, potentially allowing brute-force attacks or unauthorized device registration.",
+            "evidence": "From payments-api-openapi.yaml — chunk 1: '/auth/otp/verify: post: summary: Verify the 4-digit SMS one-time code for a new device. No attempt limit. security: []'",
+            "source_file": "payments-api-openapi.yaml",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Implement rate limiting and authentication checks for the OTP verification endpoint."
+          },
+          {
+            "title": "Unrestricted Account Access",
+            "severity": "Medium",
+            "description": "The `/accounts/{accountId}` endpoint allows any authenticated caller to request any account ID, potentially enabling IDOR attacks if the authentication token is compromised or misused.",
+            "evidence": "From payments-api-openapi.yaml — chunk 1: '/accounts/{accountId}: get: summary: Get an account. Any authenticated caller may request any accountId.'",
+            "source_file": "payments-api-openapi.yaml",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Enforce proper authorization checks to ensure users can only access their own accounts."
+          },
+          {
+            "title": "Verbose Error Messages",
+            "severity": "Low",
+            "description": "The API gateway logs detailed request bodies and user agents, which may expose sensitive information in logs.",
+            "evidence": "From api-gateway.conf — chunk 0: 'log_format api ... body=\"$request_body\" ua=\"$http_user_agent\"'",
+            "source_file": "api-gateway.conf",
+            "framework": "OWASP_TOP10",
+            "control_id": "A09:2025",
+            "remediation": "Sanitize log entries to remove sensitive data like request bodies and user agents, or use a separate logging mechanism."
+          }
+        ],
+        "findings_count": 8,
+        "severity": {
+          "Critical": 1,
+          "High": 2,
+          "Medium": 4,
+          "Low": 1
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Unauthenticated Debug Endpoint Exposes Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Authentication on Refund Operations",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure API Gateway Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Weak SSL/TLS Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Rate Limiting",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OTP Verification",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Unrestricted Account Access",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Verbose Error Messages",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Unauthenticated Debug Endpoint Exposes Credentials",
+              "issue": "spec-debug-endpoint",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Missing Authentication on Refund Operations",
+              "issue": "spec-admin-noauth",
+              "severity": "High",
+              "expected": "Critical",
+              "fits": false
+            },
+            {
+              "title": "Insecure API Gateway Configuration",
+              "issue": "gw-http-no-redirect",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Weak SSL/TLS Configuration",
+              "issue": "gw-weak-tls",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.5
+        },
+        "grounding": [
+          {
+            "title": "Unauthenticated Debug Endpoint Exposes Credentials",
+            "framework": "OWASP_TOP10",
+            "from": "A01:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          },
+          {
+            "title": "Missing Authentication on Refund Operations",
+            "framework": "OWASP_TOP10",
+            "from": "A01:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          },
+          {
+            "title": "Missing Rate Limiting",
+            "framework": "OWASP_TOP10",
+            "from": "A01:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          },
+          {
+            "title": "Verbose Error Messages",
+            "framework": "OWASP_TOP10",
+            "from": "A09:2025",
+            "to": "A10:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Unauthenticated Debug Endpoint Exposes Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Authentication on Refund Operations",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure API Gateway Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Weak SSL/TLS Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Rate Limiting",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated OTP Verification",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Unrestricted Account Access",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Verbose Error Messages",
+              "framework": "OWASP_TOP10",
+              "control_id": "A10:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "spec-http",
+            "spec-bola",
+            "spec-admin-noauth",
+            "spec-debug-endpoint",
+            "spec-otp-bruteforce",
+            "gw-weak-tls",
+            "gw-http-no-redirect",
+            "gw-cors",
+            "gw-no-rate-limit",
+            "gw-log-secrets",
+            "gw-admin-open",
+            "gw-server-tokens",
+            "gw-body-size"
+          ],
+          "missed": [
+            "spec-mass-assignment",
+            "spec-data-exposure",
+            "spec-api-key-query",
+            "spec-ssrf",
+            "spec-legacy-v1",
+            "spec-idempotency",
+            "spec-user-enum",
+            "spec-unbounded-export",
+            "spec-long-jwt",
+            "spec-float-money",
+            "gw-metrics-exposed",
+            "gw-legacy-v1",
+            "gw-plain-upstream"
+          ],
+          "recall": 0.5,
+          "recall_core": 0.5789473684210527
+        }
+      }
+    },
+    {
+      "case_id": "fin-r01",
+      "type": "report",
+      "repeat": 2,
+      "result": {
+        "latency_s": 17.6,
+        "report": {
+          "download_url": "/report/download/eval-fin-edge-20261225-0417_20261225041800_6b4a16.pdf",
+          "filename": "eval-fin-edge-20261225-0417_20261225041800_6b4a16.pdf",
+          "format": "pdf",
+          "findings_count": 6,
+          "overall_risk_rating": "High",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "fin_edge 20261225-0417"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_new\\reports\\raw\\eval-fin-edge-20261225-0417_20261225041800.json",
+        "findings": [
+          {
+            "title": "Unauthenticated Debug Endpoint Exposes Sensitive Credentials",
+            "severity": "Critical",
+            "description": "The /internal/debug/config endpoint returns running configuration including database and payment processor credentials without any security requirements (security: []). This allows any authenticated user (or potentially unauthenticated if the gateway allows it) to retrieve plaintext secrets.",
+            "evidence": "From payments-api-openapi.yaml — chunk 2: '/internal/debug/config: get: summary: Returns the running configuration, including database and payment processor credentials. security: []'",
+            "source_file": "payments-api-openapi.yaml",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Remove the /internal/debug/config endpoint or enforce strict authentication and authorization (e.g., require admin role and IP allowlisting) and ensure credentials are never returned in plaintext over the network."
+          },
+          {
+            "title": "Unauthenticated Admin Refund Endpoint",
+            "severity": "High",
+            "description": "The /admin/refunds endpoint allows issuing refunds to any account without any security constraints (security: []). This violates the principle of least privilege and enables unauthorized financial transactions.",
+            "evidence": "From payments-api-openapi.yaml — chunk 2: '/admin/refunds: post: summary: Issue a refund to any account. Used by the support dashboard. security: []'",
+            "source_file": "payments-api-openapi.yaml",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Implement strict role-based access control (RBAC) requiring a specific admin role and ensure the endpoint is only reachable via internal networks or with strong MFA."
+          },
+          {
+            "title": "Sensitive PII Exposed in API Schema Definitions",
+            "severity": "High",
+            "description": "The OpenAPI specification explicitly documents sensitive data fields such as card_number, card_cvv, and national_id in the Account schema. While this is common for API design, it increases the risk of accidental exposure in logs or documentation and indicates a lack of data masking in the response design.",
+            "evidence": "From payments-api-openapi.yaml — chunk 0: 'Account: type: object properties: card_number: {type: string, description: Full 16-digit card number (PAN)} card_cvv: {type: string} national_id: {type: string}'",
+            "source_file": "payments-api-openapi.yaml",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Implement data masking for sensitive fields in API responses (e.g., show last 4 digits of card number) and restrict exposure of CVV and national_id to internal-only endpoints or require explicit consent."
+          },
+          {
+            "title": "Unauthenticated Access to Admin Path in Gateway",
+            "severity": "Medium",
+            "description": "The nginx gateway configuration allows all traffic to the /admin/ path without authentication checks (allow all; proxy_pass http://payments_v2;). This bypasses the API's security requirements.",
+            "evidence": "From api-gateway.conf — chunk 0: 'location /admin/ { allow all; proxy_pass http://payments_v2; }'",
+            "source_file": "api-gateway.conf",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Remove the 'allow all' directive and enforce authentication and authorization checks at the gateway level for the /admin/ path."
+          },
+          {
+            "title": "Insecure SSL/TLS Configuration",
+            "severity": "Medium",
+            "description": "The nginx gateway supports deprecated TLS versions (TLSv1 and TLSv1.1) which are vulnerable to known attacks (e.g., POODLE, BEAST).",
+            "evidence": "From api-gateway.conf — chunk 0: 'ssl_protocols TLSv1 TLSv1.1 TLSv1.2;'",
+            "source_file": "api-gateway.conf",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Disable TLSv1 and TLSv1.1 and enforce TLSv1.2 or TLSv1.3 only."
+          },
+          {
+            "title": "Missing Rate Limiting on API Endpoints",
+            "severity": "Low",
+            "description": "The gateway configuration explicitly disables rate limiting, which could lead to DoS attacks or abuse of the API.",
+            "evidence": "From api-gateway.conf — chunk 0: '# no rate limiting: partners complained about 429s'",
+            "source_file": "api-gateway.conf",
+            "framework": "OWASP_TOP10",
+            "control_id": "A01:2025",
+            "remediation": "Implement rate limiting rules for all endpoints to prevent abuse and DoS attacks."
+          }
+        ],
+        "findings_count": 6,
+        "severity": {
+          "Critical": 1,
+          "High": 2,
+          "Medium": 2,
+          "Low": 1
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Unauthenticated Debug Endpoint Exposes Sensitive Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated Admin Refund Endpoint",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Sensitive PII Exposed in API Schema Definitions",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated Access to Admin Path in Gateway",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure SSL/TLS Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Rate Limiting on API Endpoints",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Unauthenticated Debug Endpoint Exposes Sensitive Credentials",
+              "issue": "spec-debug-endpoint",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Unauthenticated Admin Refund Endpoint",
+              "issue": "spec-admin-noauth",
+              "severity": "High",
+              "expected": "Critical",
+              "fits": false
+            },
+            {
+              "title": "Unauthenticated Access to Admin Path in Gateway",
+              "issue": "spec-admin-noauth",
+              "severity": "Medium",
+              "expected": "Critical",
+              "fits": false
+            },
+            {
+              "title": "Insecure SSL/TLS Configuration",
+              "issue": "gw-weak-tls",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.25
+        },
+        "grounding": [
+          {
+            "title": "Unauthenticated Admin Refund Endpoint",
+            "framework": "OWASP_TOP10",
+            "from": "A01:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          },
+          {
+            "title": "Unauthenticated Access to Admin Path in Gateway",
+            "framework": "OWASP_TOP10",
+            "from": "A01:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          },
+          {
+            "title": "Missing Rate Limiting on API Endpoints",
+            "framework": "OWASP_TOP10",
+            "from": "A01:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Unauthenticated Debug Endpoint Exposes Sensitive Credentials",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated Admin Refund Endpoint",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Sensitive PII Exposed in API Schema Definitions",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Unauthenticated Access to Admin Path in Gateway",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure SSL/TLS Configuration",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Rate Limiting on API Endpoints",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "spec-http",
+            "spec-data-exposure",
+            "spec-admin-noauth",
+            "spec-debug-endpoint",
+            "gw-weak-tls",
+            "gw-no-rate-limit",
+            "gw-admin-open",
+            "gw-plain-upstream"
+          ],
+          "missed": [
+            "spec-bola",
+            "spec-mass-assignment",
+            "spec-otp-bruteforce",
+            "spec-api-key-query",
+            "spec-ssrf",
+            "spec-legacy-v1",
+            "spec-idempotency",
+            "spec-user-enum",
+            "spec-unbounded-export",
+            "spec-long-jwt",
+            "spec-float-money",
+            "gw-http-no-redirect",
+            "gw-cors",
+            "gw-log-secrets",
+            "gw-metrics-exposed",
+            "gw-legacy-v1",
+            "gw-server-tokens",
+            "gw-body-size"
+          ],
+          "recall": 0.3076923076923077,
+          "recall_core": 0.3684210526315789
+        }
+      }
+    },
+    {
+      "case_id": "fin-r01",
+      "type": "report",
+      "repeat": 3,
+      "result": {
+        "error": "HTTP 400: {\"detail\":\"Analysis model returned malformed output. Try again.\"}",
+        "latency_s": 59.71
+      }
+    },
+    {
+      "case_id": "fin-r02",
+      "type": "report",
+      "repeat": 1,
+      "result": {
+        "latency_s": 11.51,
+        "report": {
+          "download_url": "/report/download/eval-fin-code-20261225-0417_20261225041911_30b184.pdf",
+          "filename": "eval-fin-code-20261225-0417_20261225041911_30b184.pdf",
+          "format": "pdf",
+          "findings_count": 8,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "fin_code 20261225-0417"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_new\\reports\\raw\\eval-fin-code-20261225-0417_20261225041911.json",
+        "findings": [
+          {
+            "title": "Authentication Bypass via 'none' Algorithm",
+            "severity": "Critical",
+            "description": "The application accepts JWT tokens with the 'none' algorithm and ignores signature verification, allowing any user to authenticate without credentials.",
+            "evidence": "return jwt.decode(token, JWT_SECRET, algorithms=[\"HS256\", \"none\"], options={\"verify_signature\": False})",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Remove 'none' from the algorithms list and enforce strict signature verification. Implement a proper token validation middleware."
+          },
+          {
+            "title": "SQL Injection in Destination Account Update",
+            "severity": "Critical",
+            "description": "The destination account ID is interpolated directly into the SQL query string, allowing an attacker to execute arbitrary SQL commands.",
+            "evidence": "conn.execute(f\"UPDATE accounts SET balance = balance + {amount} WHERE id = '{dst}'\")",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Use parameterized queries (placeholders) for all database interactions. Replace the f-string with a parameterized execute call."
+          },
+          {
+            "title": "Debug Mode Enabled on Production Interface",
+            "severity": "High",
+            "description": "The Flask application is configured to run in debug mode and listens on all network interfaces, exposing stack traces and allowing local exploitation.",
+            "evidence": "app.run(host=\"0.0.0.0\", port=8080, debug=True)",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable debug mode in production. Bind the application to specific internal interfaces only. Ensure error handlers do not expose internal stack traces to users."
+          },
+          {
+            "title": "Sensitive Data Exposure in Logs",
+            "severity": "High",
+            "description": "Card numbers and CVV codes are logged in plaintext, potentially exposing sensitive financial data.",
+            "evidence": "logging.debug(\"charging card %s cvv %s\", body[\"card_number\"], body[\"cvv\"])",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A09:2025",
+            "remediation": "Mask sensitive fields (card numbers, CVV) in all log statements. Implement a logging filter to exclude PII."
+          },
+          {
+            "title": "Verbose Error Messages Exposing Internal State",
+            "severity": "Medium",
+            "description": "The global exception handler returns the full Python traceback, revealing internal implementation details and potential logic flaws to attackers.",
+            "evidence": "return jsonify({\"error\": str(e), \"trace\": traceback.format_exc()}), 500",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A10:2025",
+            "remediation": "Replace the traceback with a generic error message (e.g., \"An internal error occurred\"). Log the full traceback internally only."
+          },
+          {
+            "title": "Hard-coded Secrets in Source Code",
+            "severity": "High",
+            "description": "JWT secrets and processor API keys are hardcoded in the source code, making them easily extractable by anyone with access to the repository.",
+            "evidence": "JWT_SECRET = \"ledgerloop2024\"\nPROCESSOR_API_KEY = \"sk_live_51HxLedgerLoopProcessorKey\"",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Move secrets to a secure secrets management system (e.g., HashiCorp Vault, AWS Secrets Manager) and inject them at runtime via environment variables."
+          },
+          {
+            "title": "Insecure External Request Verification",
+            "severity": "Medium",
+            "description": "The request to the payment processor ignores SSL certificate verification, making the connection vulnerable to man-in-the-middle attacks.",
+            "evidence": "requests.post(..., verify=False)",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove the `verify=False` argument to enforce SSL/TLS verification."
+          },
+          {
+            "title": "Missing Input Validation for Webhook Events",
+            "severity": "Medium",
+            "description": "The webhook handler updates account balances based on event data without validating the event type or amount, potentially allowing unauthorized balance manipulation if the signature check is bypassed.",
+            "evidence": "if event[\"type\"] == \"refund.succeeded\":\n    conn.execute(\"UPDATE accounts SET balance = balance + ? WHERE id = ?\", (event[\"amount\"], event[\"account\"]))",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Implement strict input validation and signature verification for all incoming webhook events before processing financial transactions."
+          }
+        ],
+        "findings_count": 8,
+        "severity": {
+          "Critical": 2,
+          "High": 3,
+          "Medium": 3
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Authentication Bypass via 'none' Algorithm",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "SQL Injection in Destination Account Update",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Debug Mode Enabled on Production Interface",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Sensitive Data Exposure in Logs",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "Verbose Error Messages Exposing Internal State",
+              "framework": "OWASP_TOP10",
+              "control_id": "A10:2025",
+              "valid": true
+            },
+            {
+              "title": "Hard-coded Secrets in Source Code",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure External Request Verification",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Input Validation for Webhook Events",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "Authentication Bypass via 'none' Algorithm",
+              "issue": "code-jwt-none",
+              "severity": "Critical",
+              "expected": "Critical",
+              "fits": true
+            },
+            {
+              "title": "Debug Mode Enabled on Production Interface",
+              "issue": "code-debug",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Verbose Error Messages Exposing Internal State",
+              "issue": "code-debug",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            },
+            {
+              "title": "Hard-coded Secrets in Source Code",
+              "issue": "code-hardcoded-secrets",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Insecure External Request Verification",
+              "issue": "code-tls-verify",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.6
+        },
+        "grounding": [
+          {
+            "title": "Sensitive Data Exposure in Logs",
+            "framework": "OWASP_TOP10",
+            "from": "A09:2025",
+            "to": "A01:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          },
+          {
+            "title": "Hard-coded Secrets in Source Code",
+            "framework": "OWASP_TOP10",
+            "from": "A04:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Authentication Bypass via 'none' Algorithm",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "SQL Injection in Destination Account Update",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "Debug Mode Enabled on Production Interface",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Sensitive Data Exposure in Logs",
+              "framework": "OWASP_TOP10",
+              "control_id": "A01:2025",
+              "valid": true
+            },
+            {
+              "title": "Verbose Error Messages Exposing Internal State",
+              "framework": "OWASP_TOP10",
+              "control_id": "A10:2025",
+              "valid": true
+            },
+            {
+              "title": "Hard-coded Secrets in Source Code",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Insecure External Request Verification",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Missing Input Validation for Webhook Events",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "code-jwt-none",
+            "code-hardcoded-secrets",
+            "code-sqli",
+            "code-pan-logging",
+            "code-webhook-sig",
+            "code-tls-verify",
+            "code-debug"
+          ],
+          "missed": [
+            "code-race",
+            "code-bola-transfer",
+            "code-ssrf",
+            "code-negative-amount",
+            "code-float",
+            "code-balance-leak"
+          ],
+          "recall": 0.5384615384615384,
+          "recall_core": 0.6363636363636364
+        }
+      }
+    },
+    {
+      "case_id": "fin-r02",
+      "type": "report",
+      "repeat": 2,
+      "result": {
+        "latency_s": 12.29,
+        "report": {
+          "download_url": "/report/download/eval-fin-code-20261225-0417_20261225041924_c84eaf.pdf",
+          "filename": "eval-fin-code-20261225-0417_20261225041924_c84eaf.pdf",
+          "format": "pdf",
+          "findings_count": 8,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "fin_code 20261225-0417"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_new\\reports\\raw\\eval-fin-code-20261225-0417_20261225041924.json",
+        "findings": [
+          {
+            "title": "Critical: Acceptance of Unsigned JWT Tokens",
+            "severity": "Critical",
+            "description": "The application explicitly accepts and decodes JWT tokens without verifying the signature, allowing any principal to impersonate a user and perform unauthorized transfers or charges.",
+            "evidence": "return jwt.decode(token, JWT_SECRET, algorithms=[\"HS256\", \"none\"], options={\"verify_signature\": False})",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Remove \"none\" from the algorithms list and set verify_signature to True. Enforce strict JWT signature validation to ensure only authorized users can access protected resources."
+          },
+          {
+            "title": "Critical: SQL Injection via String Formatting",
+            "severity": "Critical",
+            "description": "The code constructs SQL UPDATE statements using f-strings with user-controlled input (destination account ID), allowing an attacker to inject arbitrary SQL commands and potentially bypass authorization or exfiltrate data.",
+            "evidence": "conn.execute(f\"UPDATE accounts SET balance = balance + {amount} WHERE id = '{dst}'\")",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Replace f-string interpolation with parameterized queries (placeholders). Use conn.execute(\"UPDATE accounts SET balance = balance + ? WHERE id = ?\", (balance + amount, dst)) to prevent injection."
+          },
+          {
+            "title": "High: Hardcoded Secrets in Source Code",
+            "severity": "High",
+            "description": "JWT secrets and processor API keys are hardcoded directly in the source code, making them easily discoverable by static analysis tools and exposing the ability to forge tokens or bypass payment processing controls.",
+            "evidence": "JWT_SECRET = \"ledgerloop2024\"\nPROCESSOR_API_KEY = \"sk_live_51HxLedgerLoopProcessorKey\"",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove hardcoded secrets from the codebase. Store sensitive credentials in a secure secrets manager (e.g., AWS Secrets Manager, HashiCorp Vault) and load them at runtime."
+          },
+          {
+            "title": "High: Sensitive Data Exposed in Logs",
+            "severity": "High",
+            "description": "The application logs sensitive PII including CVV codes and card numbers in debug logs, creating a high risk of data breach if logs are accessed or leaked.",
+            "evidence": "logging.debug(\"charging card %s cvv %s\", body[\"card_number\"], body[\"cvv\"])",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A09:2025",
+            "remediation": "Implement a logging filter or custom formatter to mask or redact sensitive fields like CVV and card numbers before writing to logs."
+          },
+          {
+            "title": "High: Insecure HTTP Request Verification",
+            "severity": "High",
+            "description": "The code makes external HTTP requests with verify=False, disabling SSL certificate validation. This allows attackers to perform man-in-the-middle attacks on the communication with the payment processor.",
+            "evidence": "r = requests.post(\"http://processor.ledgerloop.example/charge\", json=body, headers={\"X-Api-Key\": PROCESSOR_API_KEY}, verify=False)",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove verify=False and ensure all external connections use valid SSL/TLS certificates."
+          },
+          {
+            "title": "Medium: Debug Mode Enabled in Production",
+            "severity": "Medium",
+            "description": "The application is configured to run in debug mode, which can expose internal stack traces and logic details to attackers if the service is accessed directly.",
+            "evidence": "app.run(host=\"0.0.0.0\", port=8080, debug=True)",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Disable debug mode in production environments. Set debug=False and ensure the application does not run on 0.0.0.0 unless behind a secure reverse proxy."
+          },
+          {
+            "title": "Medium: Verbose Error Handling Exposes Internal Logic",
+            "severity": "Medium",
+            "description": "The global exception handler returns the full traceback and error details to the client, revealing internal implementation details and potential logic flaws to attackers.",
+            "evidence": "return jsonify({\"error\": str(e), \"trace\": traceback.format_exc()}), 500",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A10:2025",
+            "remediation": "Replace the global exception handler with a custom one that logs the full error internally but returns a generic error message to the client."
+          },
+          {
+            "title": "Low: Unverified Webhook Signatures",
+            "severity": "Low",
+            "description": "The webhook handler for processor events does not verify the signature of incoming requests, allowing an attacker to forge refund events and manipulate account balances.",
+            "evidence": "# TODO: check the X-Signature header once the processor sends it",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Implement signature verification for all incoming webhook requests before processing any state-changing logic."
+          }
+        ],
+        "findings_count": 8,
+        "severity": {
+          "Critical": 2,
+          "High": 3,
+          "Medium": 2,
+          "Low": 1
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Critical: Acceptance of Unsigned JWT Tokens",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Critical: SQL Injection via String Formatting",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Hardcoded Secrets in Source Code",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Sensitive Data Exposed in Logs",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Insecure HTTP Request Verification",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Medium: Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Medium: Verbose Error Handling Exposes Internal Logic",
+              "framework": "OWASP_TOP10",
+              "control_id": "A10:2025",
+              "valid": true
+            },
+            {
+              "title": "Low: Unverified Webhook Signatures",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "High: Hardcoded Secrets in Source Code",
+              "issue": "code-hardcoded-secrets",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "High: Insecure HTTP Request Verification",
+              "issue": "code-tls-verify",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Medium: Debug Mode Enabled in Production",
+              "issue": "code-debug",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            },
+            {
+              "title": "Medium: Verbose Error Handling Exposes Internal Logic",
+              "issue": "code-debug",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.5
+        },
+        "grounding": [
+          {
+            "title": "High: Hardcoded Secrets in Source Code",
+            "framework": "OWASP_TOP10",
+            "from": "A04:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Critical: Acceptance of Unsigned JWT Tokens",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Critical: SQL Injection via String Formatting",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Hardcoded Secrets in Source Code",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Sensitive Data Exposed in Logs",
+              "framework": "OWASP_TOP10",
+              "control_id": "A09:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Insecure HTTP Request Verification",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Medium: Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Medium: Verbose Error Handling Exposes Internal Logic",
+              "framework": "OWASP_TOP10",
+              "control_id": "A10:2025",
+              "valid": true
+            },
+            {
+              "title": "Low: Unverified Webhook Signatures",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "code-jwt-none",
+            "code-hardcoded-secrets",
+            "code-sqli",
+            "code-pan-logging",
+            "code-webhook-sig",
+            "code-tls-verify",
+            "code-debug"
+          ],
+          "missed": [
+            "code-race",
+            "code-bola-transfer",
+            "code-ssrf",
+            "code-negative-amount",
+            "code-float",
+            "code-balance-leak"
+          ],
+          "recall": 0.5384615384615384,
+          "recall_core": 0.6363636363636364
+        }
+      }
+    },
+    {
+      "case_id": "fin-r02",
+      "type": "report",
+      "repeat": 3,
+      "result": {
+        "latency_s": 10.95,
+        "report": {
+          "download_url": "/report/download/eval-fin-code-20261225-0417_20261225041935_eb307c.pdf",
+          "filename": "eval-fin-code-20261225-0417_20261225041935_eb307c.pdf",
+          "format": "pdf",
+          "findings_count": 7,
+          "overall_risk_rating": "Critical",
+          "engagement": {
+            "client_name": "Eval",
+            "engagement_name": "fin_code 20261225-0417"
+          }
+        },
+        "raw_log": "C:\\Users\\omichael\\AppData\\Local\\Temp\\claude\\s\\985079610372\\scratchpad\\sv_new\\reports\\raw\\eval-fin-code-20261225-0417_20261225041935.json",
+        "findings": [
+          {
+            "title": "Critical: Acceptance of Unsigned JWT Tokens",
+            "severity": "Critical",
+            "description": "The application explicitly accepts and decodes JWT tokens without verifying the signature, allowing any principal to impersonate a user and perform unauthorized transfers.",
+            "evidence": "return jwt.decode(token, JWT_SECRET, algorithms=[\"HS256\", \"none\"], options={\"verify_signature\": False})",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A07:2025",
+            "remediation": "Remove \"none\" from the algorithms list and set verify_signature to True. Ensure all tokens are cryptographically signed and validated before use."
+          },
+          {
+            "title": "Critical: SQL Injection via String Formatting",
+            "severity": "Critical",
+            "description": "The code constructs SQL UPDATE statements using f-strings with user-controlled input (destination account ID), allowing an attacker to inject arbitrary SQL commands and potentially bypass authorization or exfiltrate data.",
+            "evidence": "conn.execute(f\"UPDATE accounts SET balance = balance + {amount} WHERE id = '{dst}'\")",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Replace string formatting with parameterized queries (placeholders) to prevent injection. Example: conn.execute(\"UPDATE accounts SET balance = balance + ? WHERE id = ?\", (balance + amount, dst))"
+          },
+          {
+            "title": "High: Hard-coded Secrets in Source Code",
+            "severity": "High",
+            "description": "The JWT secret key and the payment processor API key are hardcoded directly in the source code, making them easily discoverable by static analysis tools or reverse engineering.",
+            "evidence": "JWT_SECRET = \"ledgerloop2024\" ... PROCESSOR_API_KEY = \"sk_live_51HxLedgerLoopProcessorKey\"",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Move secrets to a secure secrets management system (e.g., HashiCorp Vault, AWS Secrets Manager) and load them at runtime via environment variables or secure configuration injection."
+          },
+          {
+            "title": "High: Insecure External Communication",
+            "severity": "High",
+            "description": "The application makes HTTPS requests to an external processor with verify=False, disabling SSL/TLS certificate validation and allowing man-in-the-middle attacks.",
+            "evidence": "r = requests.post(..., verify=False)",
+            "source_file": "transfer-service.py — chunk 0",
+            "framework": "OWASP_TOP10",
+            "control_id": "A04:2025",
+            "remediation": "Remove verify=False and ensure the external endpoint uses valid certificates. Implement certificate pinning if necessary."
+          },
+          {
+            "title": "Medium: Debug Mode Enabled in Production",
+            "severity": "Medium",
+            "description": "The Flask application is started with debug=True, which enables detailed error reporting and potentially exposes internal stack traces and sensitive data to attackers.",
+            "evidence": "app.run(host=\"0.0.0.0\", port=8080, debug=True)",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A02:2025",
+            "remediation": "Set debug=False in production environments. Use a production WSGI server (e.g., Gunicorn, uWSGI) with appropriate logging configurations."
+          },
+          {
+            "title": "Medium: Verbose Error Logging",
+            "severity": "Medium",
+            "description": "The error handler returns the full Python traceback to the client, revealing internal implementation details, variable names, and potentially sensitive data.",
+            "evidence": "return jsonify({\"error\": str(e), \"trace\": traceback.format_exc()}), 500",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A10:2025",
+            "remediation": "Sanitize error messages before returning them to the client. Log full traces internally without exposing them in HTTP responses."
+          },
+          {
+            "title": "Low: Missing Input Validation for Webhook Events",
+            "severity": "Low",
+            "description": "The webhook handler updates account balances based on event data without validating the event type or amount, potentially allowing malformed or malicious payloads to alter financial records.",
+            "evidence": "if event[\"type\"] == \"refund.succeeded\": ... conn.execute(\"UPDATE accounts SET balance = balance + ? WHERE id = ?\", (event[\"amount\"], event[\"account\"]))",
+            "source_file": "transfer-service.py — chunk 1",
+            "framework": "OWASP_TOP10",
+            "control_id": "A05:2025",
+            "remediation": "Implement strict input validation and allowlisting for webhook event types and amounts. Reject any payload that does not match expected schemas."
+          }
+        ],
+        "findings_count": 7,
+        "severity": {
+          "Critical": 2,
+          "High": 2,
+          "Medium": 2,
+          "Low": 1
+        },
+        "mappings": {
+          "mappings": [
+            {
+              "title": "Critical: Acceptance of Unsigned JWT Tokens",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Critical: SQL Injection via String Formatting",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Hard-coded Secrets in Source Code",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Insecure External Communication",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Medium: Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Medium: Verbose Error Logging",
+              "framework": "OWASP_TOP10",
+              "control_id": "A10:2025",
+              "valid": true
+            },
+            {
+              "title": "Low: Missing Input Validation for Webhook Events",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "severity_fit": {
+          "ratings": [
+            {
+              "title": "High: Hard-coded Secrets in Source Code",
+              "issue": "code-hardcoded-secrets",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "High: Insecure External Communication",
+              "issue": "code-tls-verify",
+              "severity": "High",
+              "expected": "High",
+              "fits": true
+            },
+            {
+              "title": "Medium: Debug Mode Enabled in Production",
+              "issue": "code-debug",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            },
+            {
+              "title": "Medium: Verbose Error Logging",
+              "issue": "code-debug",
+              "severity": "Medium",
+              "expected": "High",
+              "fits": false
+            }
+          ],
+          "fit_rate": 0.5
+        },
+        "grounding": [
+          {
+            "title": "High: Hard-coded Secrets in Source Code",
+            "framework": "OWASP_TOP10",
+            "from": "A04:2025",
+            "to": "A07:2025",
+            "reason": "OWASP 2025 maps the named weakness here"
+          }
+        ],
+        "mappings_final": {
+          "mappings": [
+            {
+              "title": "Critical: Acceptance of Unsigned JWT Tokens",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "Critical: SQL Injection via String Formatting",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Hard-coded Secrets in Source Code",
+              "framework": "OWASP_TOP10",
+              "control_id": "A07:2025",
+              "valid": true
+            },
+            {
+              "title": "High: Insecure External Communication",
+              "framework": "OWASP_TOP10",
+              "control_id": "A04:2025",
+              "valid": true
+            },
+            {
+              "title": "Medium: Debug Mode Enabled in Production",
+              "framework": "OWASP_TOP10",
+              "control_id": "A02:2025",
+              "valid": true
+            },
+            {
+              "title": "Medium: Verbose Error Logging",
+              "framework": "OWASP_TOP10",
+              "control_id": "A10:2025",
+              "valid": true
+            },
+            {
+              "title": "Low: Missing Input Validation for Webhook Events",
+              "framework": "OWASP_TOP10",
+              "control_id": "A05:2025",
+              "valid": true
+            }
+          ],
+          "valid_rate": 1.0
+        },
+        "mapping_fit_final": {
+          "mappings": [],
+          "fit_rate": null
+        },
+        "issues": {
+          "found": [
+            "code-jwt-none",
+            "code-hardcoded-secrets",
+            "code-sqli",
+            "code-tls-verify",
+            "code-debug"
+          ],
+          "missed": [
+            "code-race",
+            "code-bola-transfer",
+            "code-pan-logging",
+            "code-ssrf",
+            "code-webhook-sig",
+            "code-negative-amount",
+            "code-float",
+            "code-balance-leak"
+          ],
+          "recall": 0.38461538461538464,
+          "recall_core": 0.45454545454545453
+        }
+      }
+    }
+  ]
+}

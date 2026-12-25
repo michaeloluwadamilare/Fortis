@@ -163,6 +163,20 @@ def mapping_fit(findings: List[Dict], issues: List[Dict]) -> Dict:
     return {"mappings": rows, "fit_rate": (sum(r["fits"] for r in rows) / n) if n else None}
 
 
+def severity_fit(findings: List[Dict], issues: List[Dict]) -> Dict:
+    """For findings of an issue with a "rubric_severity": is the severity the one the report
+    rubric (core/severity.py) gives that issue?"""
+    rows = []
+    for f in findings:
+        issue = _issue_for(f, issues)
+        if not issue or not issue.get("rubric_severity"):
+            continue
+        rows.append({"title": f.get("title"), "issue": issue["id"], "severity": f.get("severity"),
+                     "expected": issue["rubric_severity"], "fits": f.get("severity") == issue["rubric_severity"]})
+    n = len(rows)
+    return {"ratings": rows, "fit_rate": (sum(r["fits"] for r in rows) / n) if n else None}
+
+
 _OWASP_ID_RE = re.compile(r"\bA(\d{1,2}):2025\b")
 
 

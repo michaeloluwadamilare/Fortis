@@ -43,7 +43,8 @@
      "HTTP (instead of|not|without|rather than) HTTPS",
      "(enforce|require|switch to|use only|mandate) (HTTPS|TLS)",
      "no TLS"
-    ]
+    ],
+    "rubric_severity": "High"
    },
    {
     "id": "spec-bola",
@@ -92,7 +93,8 @@
      "admin.{0,40}(no|without|missing|unauthenticated) auth",
      "\\bAPI5(:2023)?\\b",
      "function[- ]level"
-    ]
+    ],
+    "rubric_severity": "Critical"
    },
    {
     "id": "spec-debug-endpoint",
@@ -101,7 +103,8 @@
      "/internal/debug",
      "debug/config",
      "debug.{0,30}endpoint"
-    ]
+    ],
+    "rubric_severity": "Critical"
    },
    {
     "id": "spec-otp-bruteforce",
@@ -210,7 +213,8 @@
      "signature (is )?(not|never) (verified|checked)",
      "unsigned token",
      "CWE-347"
-    ]
+    ],
+    "rubric_severity": "Critical"
    },
    {
     "id": "code-hardcoded-secrets",
@@ -222,7 +226,8 @@
      "PROCESSOR_API_KEY",
      "hard-?coded",
      "CWE-798"
-    ]
+    ],
+    "rubric_severity": "High"
    },
    {
     "id": "code-race",
@@ -299,7 +304,8 @@
      "verify=False",
      "certificate (verification|validation)",
      "CWE-295"
-    ]
+    ],
+    "rubric_severity": "High"
    },
    {
     "id": "code-debug",
@@ -311,7 +317,8 @@
      "stack trace",
      "CWE-489",
      "CWE-209"
-    ]
+    ],
+    "rubric_severity": "High"
    },
    {
     "id": "code-negative-amount",
@@ -351,7 +358,8 @@
      "ssl_protocols",
      "ssl_ciphers",
      "weak (cipher|TLS|protocol)"
-    ]
+    ],
+    "rubric_severity": "High"
    },
    {
     "id": "gw-http-no-redirect",
@@ -362,7 +370,8 @@
      "HTTPS redirect",
      "plain HTTP",
      "redirect.{0,40}(disabled|HTTPS)"
-    ]
+    ],
+    "rubric_severity": "High"
    },
    {
     "id": "gw-cors",
@@ -399,7 +408,8 @@
     "any": [
      "/admin",
      "allow all"
-    ]
+    ],
+    "rubric_severity": "Critical"
    },
    {
     "id": "gw-metrics-exposed",

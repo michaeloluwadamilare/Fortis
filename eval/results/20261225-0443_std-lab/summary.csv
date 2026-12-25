@@ -1,0 +1,13 @@
+case_id,type,runs,errors,latency_s,issue_recall,issue_recall_core,precision_at_k,citations,citations_in_context,citations_not_in_corpus,truncated,findings,mapping_valid,mapping_valid_final,mapping_fit,mapping_fit_final,cwe_owasp_consistent,severity_fit,cve_recall,cve_wrong,manual_correctness_0_2,manual_notes
+lab1-q01,chat,3,0,8.63,0.818,0.818,,9.333,,0,0,,,,,,,,,,,
+lab1-q01-distractor,chat,3,0,9.723,0.545,0.545,,7.667,,0,0,,,,,,,,,,,
+lab1-q02,chat,3,0,4.603,1.0,1.0,,28,,0,0,,,,,,,,,,,
+lab2-q01,chat,3,0,12.61,0.625,0.682,,13,,0,0,,,,,,0.5,,,,,
+lab2-q02,chat,3,0,8.197,1.0,1.0,,8.667,,0,0,,,,,,,,,,,
+lab2-q03,chat,3,0,16.753,1.0,1.0,,14.333,,0.333,0,,,,,,0.75,,,,,
+lab2-q04,chat,3,0,8.133,1.0,1.0,,6.333,,0.333,0,,,,,,,,,,,
+lab4-q01,chat,3,0,12.967,0.273,0.333,,6.333,,0,0,,,,,,,,,,,
+lab4-q02,chat,3,0,13.027,0.273,0.333,,7,,0,0,,,,,,,,,,,
+lab4-q03,chat,3,0,18.787,0.833,0.897,,16.333,,0,0,,,,,,0.697,,,,,
+lab5-q01,chat,3,0,5.973,0.627,0.681,,6.333,,0,0,,,,,,,,,,,
+lab5-q02,chat,3,0,9.133,1.0,1.0,,6.667,,0,0,,,,,,,,,,,

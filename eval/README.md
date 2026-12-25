@@ -21,7 +21,7 @@ Each fixture (a set of sample documents) gets a fresh engagement, deleted afterw
 `eval/results/<timestamp>_<label>/`:
 - `results.json`: every answer, the retrieved context, findings and per-run scores
 - `summary.csv`: one row per case, with empty columns for manual scoring
-- `summary.md`: run metadata (model, `RAG_LEVEL`, git commit, dataset hash) and the score table
+- `summary.md`: run metadata (model, `RAG_LEVEL`, git commit, dataset hash) and the score table. `RAG_LEVEL` is read from the harness's own environment, so set it the same as the server's.
 
 ## Metrics
 
@@ -39,6 +39,7 @@ Each fixture (a set of sample documents) gets a fresh engagement, deleted afterw
 | `mapping_fit_final` | Reports: the same after grounding |
 | `cve_recall` | Chat cases with `expected_cves`: share of those CVE IDs the answer cites |
 | `cve_wrong` | The same cases: CVE IDs cited that aren't expected (wrong for that version, or invented), per answer |
+| `severity_fit` | Reports: share of findings, matched to an expected issue with a `rubric_severity`, rated at that severity (`core/severity.py`) |
 | `cwe_owasp_consistent` | Chat: in each block (split at blank lines, headings and table rows) that cites OWASP 2025 IDs and CWEs, share of CWEs whose OWASP category (`core/frameworks/owasp_top10_cwe.json`) is among the IDs cited |
 | `latency_s` | Wall-clock time of the API call |
 

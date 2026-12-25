@@ -1,0 +1,4 @@
+case_id,type,runs,errors,latency_s,issue_recall,issue_recall_core,precision_at_k,citations,citations_in_context,citations_not_in_corpus,truncated,findings,mapping_valid,mapping_valid_final,mapping_fit,mapping_fit_final,cwe_owasp_consistent,severity_fit,cve_recall,cve_wrong,manual_correctness_0_2,manual_notes
+lab3-r01,report,3,0,39.927,0.653,0.712,,,,,0,11.333,1.0,1.0,,,,0.81,,,,
+lab3-r02,report,3,0,32.497,0.786,0.846,,,,,0,9.667,1.0,1.0,,,,1.0,,,,
+lab3-r03,report,3,0,28.35,0.881,0.949,,,,,0,12.333,1.0,1.0,0.914,1.0,,0.8,,,,
