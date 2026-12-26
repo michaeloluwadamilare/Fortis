@@ -22,7 +22,7 @@ All work is scoped to an engagement and stored locally under `%APPDATA%\Fortis` 
 
 1. Run `setup.ps1` in the Fortis folder. When the offline self-tests pass, the Fortis window opens — dark sidebar on the left, chat area on the right.
 2. Click **⚙ Model** (top right). The app detected your hardware and marks a suggested tier. Confirm **Qwen3.5 4B (recommended default)** is listed.
-3. Click the 4B tier. The model downloads once (~3.4 GB, resumable) and the dialog reports **Download complete — model loads on next message.** Close the dialog.
+3. Click the 4B tier. The model downloads once (~2.7 GB, resumable) and the dialog reports **Download complete — model loads on next message.** Close the dialog.
 4. Click **+ New engagement** (sidebar). In the dialog enter:
    - Client name: `Workshop`
    - Engagement name: `Lab 1 — first chat`

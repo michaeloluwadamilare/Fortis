@@ -20,7 +20,7 @@ Participants need:
 - Comfort with the Windows file explorer (open, copy, browse to a folder)
 - A Windows 10/11 laptop that meets the hardware minimums below
 - Python installed (python.org installer, tick **Add to PATH**) — the setup script checks for it
-- Internet access for the one-time model download (~3.4 GB, resumable if interrupted)
+- Internet access for the one-time model download (~2.7 GB, resumable if interrupted)
 
 Participants do **not** need:
 
@@ -66,7 +66,7 @@ hardware.
 |---|---|---|---|
 | Qwen3.5 0.8B | ~1.0 GB | chat | any machine |
 | Qwen3.5 2B | ~2.7 GB | chat, osint | 8 GB RAM |
-| **Qwen3.5 4B (default)** | ~3.4 GB | chat, grc, osint | 4 GB+ VRAM or 16 GB RAM |
+| **Qwen3.5 4B (default)** | ~2.7 GB | chat, grc, osint | 4 GB+ VRAM or 16 GB RAM |
 | Llama 3.2 3B | ~1.9 GB | chat, grc | low-VRAM laptops, long policy context |
 | Qwen2.5-Coder 1.5B | ~1.0 GB | code | CPU-only machines |
 | Qwen2.5-Coder 3B | ~1.9 GB | code | 2 GB+ VRAM |
@@ -82,7 +82,7 @@ CPU-only laptops) so results are comparable across the room.
 ### Participants
 
 - [ ] Windows 10/11 laptop meeting the minimums above, plugged in
-- [ ] At least 20 GB free disk space (the default model is ~3.4 GB)
+- [ ] At least 20 GB free disk space (the default model is ~2.7 GB)
 - [ ] Python installed with **Add to PATH** ticked
 - [ ] NVIDIA drivers up to date (if the laptop has an NVIDIA GPU)
 - [ ] Internet access for the one-time model download
@@ -138,7 +138,7 @@ Lab 3: 10, Lab 4: 10, Lab 5: 10); the rest is instruction and demos.
 ## Module 3 — First Engagement & Chat (20 min)
 
 - **Objective:** understand engagements as the unit of work, pick a model tier, and get a first answer.
-- **Instructor demos:** the **⚙ Model** picker (top right) and how hardware detection suggests a tier; creating an engagement with **+ New engagement** (sidebar); sending the first message and narrating the one-time model download (~3.4 GB for the default 4B tier, resumable); the 10–60 s first-answer load. Mention that every chat turn is saved per engagement (newest 500) and restored when they switch back or restart — switching engagements mid-lab no longer loses the conversation, and **Clear chat** (top bar) deliberately erases the active engagement's transcript.
+- **Instructor demos:** the **⚙ Model** picker (top right) and how hardware detection suggests a tier; creating an engagement with **+ New engagement** (sidebar); sending the first message and narrating the one-time model download (~2.7 GB for the default 4B tier, resumable); the 10–60 s first-answer load. Mention that every chat turn is saved per engagement (newest 500) and restored when they switch back or restart — switching engagements mid-lab no longer loses the conversation, and **Clear chat** (top bar) deliberately erases the active engagement's transcript.
 - **Participants do:** Lab 1 — launch is already done, so they create an engagement and send their first message, watching the download progress.
 - **Lab:** **Lab 1** (verify setup & first chat).
 

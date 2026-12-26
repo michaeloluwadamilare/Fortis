@@ -27,7 +27,7 @@ bash setup.sh
 ```
 
 Then in the app: **⚙ Model** → pick a tier (a suggestion is pre-marked for
-your hardware; the ~3.4 GB download happens once) → **+ New engagement** →
+your hardware; the ~2.7 GB download happens once) → **+ New engagement** →
 attach a document (📎) → chat.
 
 ## Model tiers (Qwen3.5, llama.cpp GGUF, auto-suggested by hardware)
@@ -36,7 +36,7 @@ attach a document (📎) → chat.
 |---|---|---|
 | 0.8B | ~1.0 GB | anything |
 | 2B | ~2.7 GB | 8 GB RAM |
-| 4B *(default)* | ~3.4 GB | 4 GB+ VRAM or 16 GB RAM |
+| 4B *(default)* | ~2.7 GB | 4 GB+ VRAM or 16 GB RAM |
 | 9B | ~6.6 GB | 8 GB+ VRAM |
 
 ## RAG modes

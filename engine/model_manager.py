@@ -6,7 +6,7 @@ small enough to fetch individually, with HTTP resume support via huggingface_hub
 
     0.8b      -> unsloth/Qwen3.5-0.8B-GGUF              (~1.0 GB)
     2b        -> unsloth/Qwen3.5-2B-GGUF                (~2.7 GB)
-    4b        -> unsloth/Qwen3.5-4B-GGUF                (~3.4 GB)   default tier
+    4b        -> unsloth/Qwen3.5-4B-GGUF                (~2.7 GB)   default tier
     3b-llama  -> bartowski/Llama-3.2-3B-Instruct-GGUF     (~2.0 GB)
     1.5b-coder-> unsloth/Qwen2.5-Coder-1.5B-Instruct-GGUF (~1.0 GB)
     3b-coder  -> unsloth/Qwen2.5-Coder-3B-Instruct-GGUF (~1.9 GB)
@@ -53,7 +53,7 @@ TIERS: Dict[str, dict] = {
     "4b": {
         "repo": "unsloth/Qwen3.5-4B-GGUF",
         "quant": "q4_k_m",
-        "size_gb": 3.4,
+        "size_gb": 2.7,
         "min_vram_gb": 3.5,
         "n_ctx": 8192,
         "roles": ["chat", "grc", "osint"],

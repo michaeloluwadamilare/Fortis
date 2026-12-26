@@ -23,7 +23,7 @@ Work through this list before running the setup script.
 | 5 | CPU | 4+ cores (6+ recommended) | Task Manager → Performance → CPU |
 | 6 | GPU (optional) | NVIDIA with 4+ GB VRAM (e.g. RTX 3050) for fast answers; 8+ GB VRAM recommended. CPU-only works too — just slower | Open PowerShell, run `nvidia-smi` — if it lists your GPU, it is ready |
 | 7 | NVIDIA driver | Up to date, from https://www.nvidia.com/drivers — only needed if you have an NVIDIA GPU | `nvidia-smi` shows a driver version |
-| 8 | Internet | Needed once, for downloads (~2 GB of packages + ~3.4 GB model). The app itself runs fully offline afterwards | Any browser works |
+| 8 | Internet | Needed once, for downloads (~2 GB of packages + ~2.7 GB model). The app itself runs fully offline afterwards | Any browser works |
 
 Notes:
 
@@ -135,7 +135,7 @@ and re-run the script once; if it fails again, see Troubleshooting.
 
 ```
   Setup complete. Starting Fortis...
-  (First chat message downloads the AI model - about 3.4 GB, one time.)
+  (First chat message downloads the AI model - about 2.7 GB, one time.)
 ```
 
 The Fortis window (titled **Fortis — Cybersecurity Advisor**) opens. Setup is
@@ -151,14 +151,14 @@ done.
    |---|---|---|
    | Older or CPU-only laptop | Qwen3.5 0.8B | ~1.0 GB |
    | 8 GB RAM, no strong GPU | Qwen3.5 2B | ~2.7 GB |
-   | 16 GB RAM or 4 GB+ VRAM (RTX 3050) | **Qwen3.5 4B (default)** | ~3.4 GB |
+   | 16 GB RAM or 4 GB+ VRAM (RTX 3050) | **Qwen3.5 4B (default)** | ~2.7 GB |
    | Low-VRAM laptop (2 GB), long policy documents | Llama 3.2 3B | ~1.9 GB |
    | RTX 4050-class or 6+ GB VRAM | Llama 3.1 8B | ~3.9 GB |
 
    If in doubt, take the default (4B). The remaining tiers are specialist
    models — see the catalog below.
 3. **The model downloads on your first chat message**, not at setup. Type
-   anything into the chat box and send it: a ~3.4 GB download starts (for the
+   anything into the chat box and send it: a ~2.7 GB download starts (for the
    4B default). This is one-time, and it is **resumable** — if the network
    drops or the machine sleeps, restart the app and send a message again; it
    picks up where it stopped. A progress indicator shows the download; the
@@ -181,7 +181,7 @@ needed for GPU acceleration; tiers with "none" also run comfortably on CPU.
 |---|---|---|---|---|
 | 0.8b | Qwen3.5 0.8B | ~1.0 GB | none | Fastest; any laptop |
 | 2b | Qwen3.5 2B | ~2.7 GB | none | Light general use |
-| 4b | Qwen3.5 4B *(default)* | ~3.4 GB | 3.5 GB | Recommended default; chat, GRC, OSINT |
+| 4b | Qwen3.5 4B *(default)* | ~2.7 GB | 3.5 GB | Recommended default; chat, GRC, OSINT |
 | 3b-llama | Llama 3.2 3B | ~1.9 GB | 2.0 GB | Low-VRAM laptops; long policy context |
 | 1.5b-coder | Qwen2.5-Coder 1.5B | ~1.0 GB | none | Code review on CPU-only machines |
 | 3b-coder | Qwen2.5-Coder 3B | ~1.9 GB | 2.0 GB | Code review with a small GPU |

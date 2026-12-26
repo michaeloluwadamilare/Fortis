@@ -22,13 +22,13 @@ present, CPU otherwise) → runs the offline self-test suite → opens Fortis.
    |---|---|---|
    | Qwen3.5 0.8B | ~1.0 GB | any machine |
    | Qwen3.5 2B | ~2.7 GB | 8 GB RAM |
-   | Qwen3.5 4B *(default)* | ~3.4 GB | 4 GB+ VRAM or 16 GB RAM |
+   | Qwen3.5 4B *(default)* | ~2.7 GB | 4 GB+ VRAM or 16 GB RAM |
    | Llama 3.1 8B | ~3.9 GB | 5.5 GB+ VRAM (RTX 4050-class), 12k context |
 
    The picker offers all nine tiers — coder, DeepSeek-R1, and other specialist
    models are listed in the **Model Tiers** table in `03-syllabus.md`.
 
-2. Click a tier → downloads once (~3.4 GB for 4B, resumable) → send any
+2. Click a tier → downloads once (~2.7 GB for 4B, resumable) → send any
    message; the model loads automatically.
 
 3. Click **+ New engagement** (sidebar) — documents, chats, and reports are
