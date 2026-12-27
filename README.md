@@ -184,11 +184,10 @@ context and the scores. Options and metrics are in [eval/README.md](eval/README.
 
 Privacy: everything — models, documents, chat history, reports — stays in
 `%APPDATA%\Fortis` (or `~/.local/share/Fortis`). No document, question or
-answer leaves the machine, and there is no telemetry. Network use: models
-are downloaded from Hugging Face once, and at each start the embedding
-library asks Hugging Face whether its model has a newer version (no content
-is sent). Set `HF_HUB_OFFLINE=1` after the first run to stop that check; the
-cached models still load. The CVE data is bundled;
+answer leaves the machine, and there is no telemetry. The only network use
+is downloading models from Hugging Face the first time they're needed;
+after that they load from the local cache without contacting it. The CVE
+data is bundled;
 `core/frameworks/fetch_nvd.py` refreshes it from NVD only when run by hand.
 
 ## Repo layout

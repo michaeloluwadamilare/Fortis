@@ -59,10 +59,10 @@ def _demote_to_cpu() -> None:
 @lru_cache(maxsize=1)
 def _load_cross_encoder(device: str):
     from sentence_transformers import CrossEncoder
+    from core.embeddings import load_local_first
 
-    return CrossEncoder(
-        getattr(settings, "rerank_model", "BAAI/bge-reranker-base"),
-        device=device,
+    return load_local_first(
+        CrossEncoder, getattr(settings, "rerank_model", "BAAI/bge-reranker-base"), device
     )
 
 

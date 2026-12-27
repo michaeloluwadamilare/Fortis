@@ -54,10 +54,20 @@ def _demote_to_cpu() -> None:
         _load_model.cache_clear()
 
 
+def load_local_first(cls, name: str, device: str):
+    """Load a sentence-transformers model from the local cache without contacting
+    Hugging Face; download it only when it isn't cached yet."""
+    try:
+        return cls(name, device=device, local_files_only=True)
+    except OSError:
+        logger.info("%s is not cached yet; downloading it from Hugging Face", name)
+        return cls(name, device=device)
+
+
 @lru_cache(maxsize=1)
 def _load_model(device: str):
     from sentence_transformers import SentenceTransformer
-    return SentenceTransformer(settings.embedding_model, device=device)
+    return load_local_first(SentenceTransformer, settings.embedding_model, device)
 
 
 def _get_model():

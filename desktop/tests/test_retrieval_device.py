@@ -84,7 +84,7 @@ def _cuda(monkeypatch, value):
 
 
 def _ctor_recording(recorder, make):
-    def ctor(model_name, device):
+    def ctor(model_name, device, **kwargs):
         recorder.append(device)
         return make(device)
 
@@ -158,7 +158,7 @@ def test_embedding_cpu_load_failure_propagates(fake_st, monkeypatch):
     _enable_real_backend(monkeypatch)
     _cuda(monkeypatch, False)
 
-    def boom(model_name, device):
+    def boom(model_name, device, **kwargs):
         raise RuntimeError("model files missing")
 
     fake_st.SentenceTransformer = boom
@@ -187,7 +187,7 @@ def test_rerank_cuda_load_failure_falls_back_to_cpu_and_remembers(
     _cuda(monkeypatch, True)
     attempts = []
 
-    def ctor(model_name, device):
+    def ctor(model_name, device, **kwargs):
         attempts.append(device)
         if device == "cuda":
             raise RuntimeError("CUDA initialization failed")
@@ -214,7 +214,7 @@ def test_rerank_cuda_predict_failure_demotes_to_cpu(fake_st, monkeypatch):
         def predict(self, pairs):
             raise RuntimeError("CUDA error: out of memory")
 
-    def ctor(model_name, device):
+    def ctor(model_name, device, **kwargs):
         attempts.append(device)
         return _PredictBoom(device)
 
@@ -241,3 +241,34 @@ def test_rerank_no_gpu_stays_cpu(fake_st, monkeypatch):
     rerank.rerank("q", hits, 2)
 
     assert devices == ["cpu"]
+
+
+def _cache_aware_ctor(calls, cached):
+    def ctor(model_name, device, local_files_only=False):
+        calls.append(local_files_only)
+        if local_files_only and not cached:
+            raise OSError("not in the local cache")
+        return _StubModel("cpu")
+
+    return ctor
+
+
+@pytest.mark.parametrize("cached, expected", [(True, [True]), (False, [True, False])])
+def test_embedding_model_loads_from_cache_before_hugging_face(fake_st, monkeypatch, cached, expected):
+    _enable_real_backend(monkeypatch)
+    _cuda(monkeypatch, False)
+    calls = []
+    fake_st.SentenceTransformer = _cache_aware_ctor(calls, cached)
+
+    assert embeddings.embed_texts(["hello"]) == [[0.1, 0.2, 0.3]]
+    assert calls == expected
+
+
+@pytest.mark.parametrize("cached, expected", [(True, [True]), (False, [True, False])])
+def test_cross_encoder_loads_from_cache_before_hugging_face(fake_st, monkeypatch, cached, expected):
+    _cuda(monkeypatch, False)
+    calls = []
+    fake_st.CrossEncoder = _cache_aware_ctor(calls, cached)
+
+    rerank._get_cross_encoder()
+    assert calls == expected
